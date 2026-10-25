@@ -287,6 +287,12 @@ TELEGRAM_NEWS_MAX_AGE_HOURS = float(os.getenv("TELEGRAM_NEWS_MAX_AGE_HOURS", "6"
 MOVE_ALERT_PCT = {"stock": 1.5, "commodity": 2.5, "crypto": 5.0, "fx": 0.8}
 # Ngưỡng "ĐỘT BIẾN" trong khoảng ~1 giờ (so với lịch sử thu thập của hệ thống).
 SPIKE_ALERT_PCT = {"stock": 1.0, "commodity": 1.5, "crypto": 3.0, "fx": 0.5}
+# Gom thông báo Telegram: mỗi N phút gửi MỘT bản tổng hợp (mặc định 60 = mỗi giờ, đúng phút 00) thay vì
+# gửi sau mỗi chu kỳ thu thập 10 phút. 0 = gửi ngay sau mỗi chu kỳ như cũ.
+TELEGRAM_BATCH_MINUTES = int(os.getenv("TELEGRAM_BATCH_MINUTES", "60"))
+# Bản tổng hợp chỉ báo biến động giá từ ngưỡng này (%, trong phiên; crypto & tỷ giá: 24 giờ); mỗi mã báo lại
+# khi vượt thêm một bậc (1,5% → 3% → 4,5%…) trong ngày.
+TELEGRAM_MOVE_PCT = float(os.getenv("TELEGRAM_MOVE_PCT", "1.5"))
 # Số tin tối đa trong một tin nhắn "Tin tức mới" (tin dư chuyển sang chu kỳ sau).
 TELEGRAM_MAX_NEWS_PER_ALERT = int(os.getenv("TELEGRAM_MAX_NEWS_PER_ALERT", "8"))
 # Chế độ gửi tin tức mới: "important" = chỉ tin ảnh hưởng Cao; "all" = mọi tin mới.

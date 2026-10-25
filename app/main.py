@@ -15,7 +15,8 @@ from starlette.requests import Request
 from . import (homepage, live, marketdata, news_service, notifier, recap, risk, storage, telegram_bot,
                trades)
 from .config import (COLLECT_INTERVAL_SECONDS, LIVE_INTERVAL_SECONDS, MARKET_INTERVAL_SECONDS,
-                     NEWS_SOURCES, SOURCES, TELEGRAM_DIGEST_HOURS, TELEGRAM_ENABLED, TELEGRAM_RECAP_HOUR)
+                     NEWS_SOURCES, SOURCES, TELEGRAM_BATCH_MINUTES, TELEGRAM_DIGEST_HOURS, TELEGRAM_ENABLED,
+                     TELEGRAM_RECAP_HOUR)
 from .pipeline import last_summary, run_pipeline
 
 templates = Jinja2Templates(directory=os.path.join(os.path.dirname(__file__), "templates"))
@@ -42,6 +43,14 @@ async def lifespan(app: FastAPI):
     scheduler.add_job(trades.monitor, "interval", seconds=120, id="trades", max_instances=1, coalesce=True)
     if TELEGRAM_ENABLED:  # nhận lệnh /danhgia, /vaolenh… từ chat Telegram của chủ tài khoản
         scheduler.add_job(telegram_bot.poll, "interval", seconds=5, id="tgbot", max_instances=1, coalesce=True)
+    if TELEGRAM_ENABLED and TELEGRAM_BATCH_MINUTES > 0:
+        # Bản tổng hợp Telegram: mỗi giờ đúng phút 00 (giờ VN); chu kỳ khác 60 phút thì chạy theo khoảng.
+        if TELEGRAM_BATCH_MINUTES == 60:
+            scheduler.add_job(notifier.send_batch, "cron", minute=0, timezone="Asia/Ho_Chi_Minh", id="tgbatch",
+                              max_instances=1, coalesce=True, misfire_grace_time=600)
+        else:
+            scheduler.add_job(notifier.send_batch, "interval", minutes=TELEGRAM_BATCH_MINUTES, id="tgbatch",
+                              max_instances=1, coalesce=True)
     if TELEGRAM_ENABLED and TELEGRAM_RECAP_HOUR is not None:
         # Tóm tắt tin ngày hôm qua lúc 7:00 giờ VN; server bật muộn hơn thì gửi bù (mỗi ngày một lần).
         scheduler.add_job(recap.send_recap, "cron", hour=TELEGRAM_RECAP_HOUR, minute=0,

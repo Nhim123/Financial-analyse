@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 
 from . import live, notifier, risk, storage
-from .config import DASHBOARD_URL
+from .config import DASHBOARD_URL, TELEGRAM_BATCH_MINUTES
 
 VN_TZ = timezone(timedelta(hours=7))
 _MAX_ALERTS = 20
@@ -266,6 +266,9 @@ def _notify(t: dict, a: dict, price: float, pnl: dict, ev: dict, fresh: List[tup
         return
     keys = set(storage.filter_unsent([k for k, _, _ in fresh]))
     items = [f for f in fresh if f[0] in keys]
+    if TELEGRAM_BATCH_MINUTES > 0:
+        # Chế độ gom theo giờ: chỉ cảnh báo KHẨN (chạm cắt lỗ) gửi ngay; còn lại vào bản tổng hợp giờ.
+        items = [f for f in items if f[1] == "KHẨN"]
     if not items:
         return
     icon = {"KHẨN": "🚨", "CHÚ Ý": "⚠️", "TIN": "🎯"}

@@ -136,7 +136,15 @@ Khởi động lại máy, mở Docker Desktop, đợi báo *Engine running*, sa
 Luồng hoàn chỉnh: **thu thập → kiểm chứng → hiển thị giao diện → gửi Telegram**.
 
 **Hệ thống gửi gì?**
-- **🚨 Biến động & cảnh báo** — sau mỗi chu kỳ thu thập, chỉ gửi khi có điều MỚI:
+- **⏰ Tổng hợp mỗi giờ** (mặc định, `TELEGRAM_BATCH_MINUTES=60`, đúng phút 00 giờ VN) — KHÔNG gửi liên tục
+  sau từng chu kỳ 10 phút; mỗi giờ một tin nhắn, chỉ gồm thông tin quan trọng, giờ nào không có gì thì không gửi:
+  - 📈📉 Biến động **≥ ±`TELEGRAM_MOVE_PCT`% (mặc định 1,5%)** của VN-Index, VN30, HNX, S&P 500, Nasdaq, Dow,
+    Nikkei, FTSE, DAX, vàng thế giới/SJC, bạc, dầu WTI/Brent, khí tự nhiên, BTC, ETH, USD/VND, EUR/USD,
+    USD/JPY, USD/CNY (crypto & tỷ giá: 24h); mỗi mã chỉ báo lại khi vượt thêm một bậc (1,5% → 3% → 4,5%…).
+  - ⭐ Tin quan trọng ảnh hưởng thị trường (`market_importance` ≥ `REPORT_MIN_IMPORTANCE`), chưa gửi lần nào.
+  - 🦅🕊️ Giọng điệu chính sách tiền tệ đổi chiều; 📌 cảnh báo lệnh đang mở (riêng chạm cắt lỗ vẫn gửi ngay).
+  - Đặt `TELEGRAM_BATCH_MINUTES=0` để quay lại chế độ gửi ngay bên dưới.
+- **🚨 Biến động & cảnh báo** (chỉ khi `TELEGRAM_BATCH_MINUTES=0`) — sau mỗi chu kỳ thu thập, chỉ gửi khi có điều MỚI:
   - 🚀📉 **Biến động mạnh trong phiên** (crypto, tỷ giá: 24h) vượt ngưỡng — chứng khoán ±1.5%,
     hàng hoá ±2.5%, crypto ±5%, tỷ giá ±0.8%. Nếu biến động tăng lên gấp 2, gấp 3 ngưỡng sẽ báo
     thêm (mỗi bậc 1 lần/ngày). % trong phiên lấy từ nguồn (CNBC, Yahoo, CoinGecko, Binance).

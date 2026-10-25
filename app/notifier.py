@@ -14,7 +14,7 @@ import httpx
 from . import news_service, storage
 from .enrich import market_importance
 from .config import (ANOMALY_THRESHOLD_PCT, COLLECT_INTERVAL_SECONDS, DASHBOARD_URL, DIFF_THRESHOLD_PCT,
-                     MOVE_ALERT_PCT, SPIKE_ALERT_PCT,
+                     MOVE_ALERT_PCT, SPIKE_ALERT_PCT, TELEGRAM_BATCH_MINUTES, TELEGRAM_MOVE_PCT,
                      TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, TELEGRAM_DIGEST_HOURS,
                      TELEGRAM_ENABLED, TELEGRAM_MAX_NEWS_PER_ALERT, TELEGRAM_NEWS_MAX_AGE_HOURS,
                      TELEGRAM_NEWS_GROUPS, TELEGRAM_NEWS_MODE, TELEGRAM_NEWS_REQUIRE_VERIFIED,
@@ -324,6 +324,9 @@ def notify_run(run_id: str, results: List[dict]) -> dict:
     """
     if not TELEGRAM_ENABLED:
         return {"sent": False, "reason": "disabled"}
+    if TELEGRAM_BATCH_MINUTES > 0:
+        # Chế độ gom: không gửi sau từng chu kỳ 10 phút — send_batch() gửi một bản tổng hợp mỗi giờ.
+        return {"sent": False, "reason": f"gom mỗi {TELEGRAM_BATCH_MINUTES} phút"}
 
     news = news_service.for_run(run_id)
     tone = news_service.market_tone(news)
@@ -364,6 +367,132 @@ def notify_run(run_id: str, results: List[dict]) -> dict:
     if len(out) == 2:
         out["reason"] = "no_new_alerts"
     return out
+
+
+# ---------------------------------------------------------------------------
+# Bản tổng hợp theo giờ (TELEGRAM_BATCH_MINUTES): chỉ thông tin quan trọng, biến động ≥ TELEGRAM_MOVE_PCT
+# ---------------------------------------------------------------------------
+# Mã theo dõi biến động: (key giá trực tiếp, nhãn)
+_BATCH_WATCH = [("VNINDEX", "VN-Index"), ("VN30", "VN30"), ("HNX", "HNX-Index"), ("SPX", "S&P 500"),
+                ("NDQ", "Nasdaq"), ("DJI", "Dow Jones"), ("N225", "Nikkei 225"), ("FTSE", "FTSE 100"),
+                ("DAX", "DAX"), ("XAU", "Vàng thế giới"), ("SJC", "Vàng SJC"), ("XAG", "Bạc"), ("WTI", "Dầu WTI"),
+                ("BRENT", "Dầu Brent"), ("NG", "Khí tự nhiên"), ("BTC", "Bitcoin"), ("ETH", "Ethereum"),
+                ("USDVND", "USD/VND"), ("EURUSD", "EUR/USD"), ("USDJPY", "USD/JPY"), ("USDCNY", "USD/CNY")]
+_BATCH_24H = {"BTC", "ETH", "USDVND", "EURUSD", "USDJPY", "USDCNY"}
+
+
+def _batch_moves(quotes: dict) -> List[Alert]:
+    """Biến động ≥ TELEGRAM_MOVE_PCT; mỗi bậc (1,5% → 3% → 4,5%…) một lần/ngày cho mỗi mã & chiều."""
+    today = datetime.now(VN_TZ).strftime("%Y%m%d")
+    out = []
+    for key, label in _BATCH_WATCH:
+        q = quotes.get(key) or {}
+        chg = q.get("chg")
+        if chg is None or abs(chg) < TELEGRAM_MOVE_PCT:
+            continue
+        tier = int(abs(chg) // TELEGRAM_MOVE_PCT)
+        side = "up" if chg > 0 else "down"
+        keys = [f"bmove:{key}:{today}:{side}:{t}" for t in range(tier, 0, -1)]
+        text = (f"{'🚀' if chg > 0 else '📉'} <b>{_esc(label)} {chg:+.2f}%</b> "
+                f"{'trong 24h' if key in _BATCH_24H else 'trong phiên'} — giá {fmt_value(q['price'])}"
+                + (" · thị trường đang nghỉ" if not q.get("live") else ""))
+        out.append((keys, text))
+    out.sort(key=lambda a: -int(a[0][0].rsplit(":", 1)[1]))
+    return out
+
+
+def _batch_news(news: Dict[str, dict]) -> Tuple[List[Tuple[str, dict, dict]], List[str]]:
+    """Tin QUAN TRỌNG (market_importance) chưa gửi; lần đầu bật thì đánh dấu luôn phần tồn đọng."""
+    seen, cands = set(), []
+    for cls in ZONE_ORDER:
+        if TELEGRAM_NEWS_GROUPS and cls not in TELEGRAM_NEWS_GROUPS:
+            continue
+        for n in news.get(cls, {}).get("items", []):
+            age = n["age_hours"]
+            if n["link"] in seen or age is None or age > TELEGRAM_NEWS_MAX_AGE_HOURS:
+                continue
+            imp = market_importance(n)
+            if imp["important"] and (not TELEGRAM_NEWS_REQUIRE_VERIFIED or n["verified"]):
+                seen.add(n["link"])
+                cands.append((cls, n, imp))
+    unsent = set(storage.filter_unsent([_news_key(n["link"]) for _, n, _ in cands]))
+    fresh = sorted((c for c in cands if _news_key(c[1]["link"]) in unsent),
+                   key=lambda c: (-c[2]["score"], c[1]["age_hours"]))
+    batch = fresh[:TELEGRAM_MAX_NEWS_PER_ALERT]
+    marked = fresh if storage.kv_get("news_notify_started") is None else batch
+    return batch, [_news_key(n["link"]) for _, n, _ in marked]
+
+
+def build_batch() -> Tuple[Optional[str], dict]:
+    """Nội dung bản tổng hợp theo giờ + các khoá sẽ đánh dấu đã gửi. None nếu không có gì đáng báo."""
+    from . import live, trades  # import muộn: trades phụ thuộc notifier
+    run_id = storage.latest_run()
+    news = news_service.for_run(run_id) if run_id else {}
+    moves = _fresh(_batch_moves(live.quotes()))
+    batch, news_keys = _batch_news(news)
+    tone_alert = _tone_alert(news_service.market_tone(news)) if news else None
+    # Cảnh báo lệnh đang mở chưa gửi (mức KHẨN đã gửi ngay lúc phát hiện).
+    window = timedelta(minutes=2 * max(TELEGRAM_BATCH_MINUTES, 60))
+    since = datetime.now(timezone.utc) - window
+    t_alerts = [a for a in trades.recent_alerts(window.total_seconds() / 3600)
+                if datetime.fromisoformat(a["ts"]) >= since]
+    t_unsent = set(storage.filter_unsent([a["key"] for a in t_alerts]))
+    t_alerts = [a for a in t_alerts if a["key"] in t_unsent][:8]
+    marks = {"moves": [k for keys, _ in moves for k in keys], "news": news_keys,
+             "trades": [a["key"] for a in t_alerts], "tone": tone_alert[0] if tone_alert else None}
+    if not (moves or batch or tone_alert or t_alerts):
+        return None, marks
+
+    lines = [f"⏰ <b>FinWatch — Tổng hợp {datetime.now(VN_TZ).strftime('%H:%M')}</b>",
+             f"Chỉ thông tin quan trọng · biến động ≥ ±{TELEGRAM_MOVE_PCT:g}% · {_vn_now()} (giờ VN)"]
+    if moves:
+        lines += ["", f"<b>📈📉 Biến động ≥ ±{TELEGRAM_MOVE_PCT:g}%</b>"] + [t for _, t in moves]
+    if tone_alert:
+        lines += ["", "<b>🦅🕊️ Chính sách tiền tệ</b>", tone_alert[1]]
+    if t_alerts:
+        lines += ["", "<b>📌 Lệnh đang mở</b>"]
+        icon = {"KHẨN": "🚨", "CHÚ Ý": "⚠️", "TIN": "💡"}
+        lines += [f"{icon.get(a['level'], '•')} #{a['trade_id']} {'MUA' if a['side'] == 'buy' else 'BÁN'} "
+                  f"{_esc(a['symbol'])}: {_esc(a['text'])}" for a in t_alerts]
+    if batch:
+        lines += ["", f"<b>⭐ Tin quan trọng ({len(batch)})</b>"]
+        for cls in ZONE_ORDER:
+            group = [(n, imp) for c, n, imp in batch if c == cls]
+            if not group:
+                continue
+            icon, title = ZONE_META[cls]
+            lines.append(f"{icon} <i>{_esc(title)}</i>")
+            for n, imp in group:
+                why = [r for r in imp["reasons"] if r in ("vĩ mô – chính sách", "toàn thị trường")]
+                meta = [_vn_time(n["published"], n["age_hours"]), _esc(n["source_label"])] + \
+                       [{"vĩ mô – chính sách": "vĩ mô", "toàn thị trường": "toàn TT"}[r] for r in why]
+                if n["verified"]:
+                    meta.append(f"✓ {n['corroboration_count']} nguồn")
+                if n["tone"]["tone"] in ("hawkish", "dovish"):
+                    meta.append(n["tone"]["sym"])
+                link = html.escape(n["link"], quote=True)
+                lines.append(f"{n['impact']['level_sym']} <a href=\"{link}\">{_esc(n['vi_title'])}</a> — {' · '.join(meta)}")
+    lines += ["", f"🔗 {_esc(DASHBOARD_URL)}"]
+    return "\n".join(lines), marks
+
+
+def send_batch() -> dict:
+    """Gửi bản tổng hợp theo giờ (bỏ qua nếu không có gì đáng báo)."""
+    if not TELEGRAM_ENABLED:
+        return {"ok": False, "error": "Telegram chưa cấu hình"}
+    text, marks = build_batch()
+    if not text:
+        if storage.kv_get("news_notify_started") is None and marks["news"]:
+            storage.mark_sent(marks["news"], _now_utc())  # lần đầu: bỏ qua tồn đọng
+        return {"ok": True, "skipped": "không có thông tin quan trọng"}
+    res = send_message(text, silent=_silent_now())
+    if res.get("ok"):
+        storage.mark_sent(marks["moves"] + marks["news"] + marks["trades"], _now_utc())
+        if marks["tone"]:
+            storage.kv_set("tone_class", marks["tone"])
+        if storage.kv_get("news_notify_started") is None:
+            storage.kv_set("news_notify_started", _now_utc())
+    return res
 
 
 # ---------------------------------------------------------------------------
