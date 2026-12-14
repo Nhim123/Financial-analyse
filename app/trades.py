@@ -5,7 +5,9 @@
   lãi/lỗ theo giá trực tiếp và phát cảnh báo khi:
     • giá chạm cắt lỗ / chốt lời, hoặc tiến sát cắt lỗ (còn ≤ 25% khoảng cắt lỗ);
     • điểm rủi ro thị trường vào vùng Cao (≥ 60) hoặc tăng ≥ 15 điểm so với lần báo trước;
-    • có tin ảnh hưởng Cao, đi ngược chiều lệnh, đăng trong 3 giờ gần nhất.
+    • có tin ảnh hưởng Cao, đi ngược chiều lệnh, đăng trong 3 giờ gần nhất;
+    • lệnh dùng margin: giá còn ≤ 3% tới ngưỡng call, đã bị call margin, hoặc chạm ngưỡng bán giải chấp /
+      thanh lý (lãi/lỗ đã trừ lãi vay margin tích luỹ).
 - Cảnh báo hiện trên giao diện (nhật ký lệnh + ô Cảnh báo quan trọng) và gửi Telegram nếu đã cấu hình
   (chống trùng qua bảng `notifications`).
 """
@@ -42,11 +44,13 @@ def create(ev: dict, note: str = "", source: str = "web") -> int:
     """Lưu lệnh vừa đánh giá (ev = kết quả risk.evaluate đã ok)."""
     return storage.db_exec(
         """INSERT INTO trades (created_at, source, key, symbol, name, cls, side, entry, stop, target, qty, note,
-                               status, risk_entry, risk_now, level_now, eval_json, alerts, alert_score)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?, 'open', ?,?,?,?, '[]', ?)""",
+                               status, risk_entry, risk_now, level_now, eval_json, alerts, alert_score, leverage,
+                               margin_json)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?, 'open', ?,?,?,?, '[]', ?, ?, ?)""",
         (_now(), source, ev["key"], ev["symbol"], ev["name"], ev["cls"], ev["side"], ev["entry"], ev["stop"],
          ev["target"], ev["qty"], (note or "")[:300], ev["score"], ev["score"], ev["level"],
-         json.dumps(ev, ensure_ascii=False), ev["market_score"]))
+         json.dumps(ev, ensure_ascii=False), ev["market_score"], ev.get("leverage") or 1.0,
+         json.dumps(ev["margin"]["cfg"]) if ev.get("margin") else None))
 
 
 def get(tid: int) -> Optional[dict]:
@@ -142,17 +146,53 @@ def _to_vnd(t: dict, q: dict) -> float:
     return a["mult"] * (risk.usdvnd(q) if a["ccy"] == "USD" else 1.0)
 
 
-def _pnl(t: dict, price: Optional[float], to_vnd: float) -> dict:
+def _lev(t: dict) -> float:
+    return t.get("leverage") or 1.0
+
+
+def margin_cfg(t: dict, settings: Optional[dict] = None) -> Optional[dict]:
+    """Cấu hình margin đã lưu cùng lệnh (sàn + thông số); lệnh cũ chỉ có đòn bẩy -> mặc định của sàn."""
+    if _lev(t) <= 1:
+        return None
+    try:
+        cfg = json.loads(t.get("margin_json") or "null")
+    except ValueError:
+        cfg = None
+    if not cfg:
+        venue = "ssi" if t["cls"] == "vn" else ("binance_futures" if t["cls"] == "crypto" else "custom")
+        cfg = {"venue": venue, **risk.venue_defaults(venue, t["symbol"], settings or risk.get_settings(),
+                                                    1 if t["side"] == "buy" else -1)}
+    return cfg
+
+
+def _interest(t: dict, to_vnd: float, cfg: Optional[dict]) -> float:
+    """Chi phí margin tích luỹ (₫: lãi vay, hoặc funding với Binance Futures) từ lúc vào tới lúc đóng
+    (hoặc hiện tại)."""
+    if not cfg or not t["qty"]:
+        return 0.0
+    end = datetime.fromisoformat(t["closed_at"]) if t.get("closed_at") else datetime.now(timezone.utc)
+    days = max(0.0, (end - datetime.fromisoformat(t["created_at"])).total_seconds() / 86400)
+    return (risk.margin_cost_day(cfg, t["entry"] * to_vnd * t["qty"], _lev(t)) or 0.0) * days
+
+
+def _pnl(t: dict, price: Optional[float], to_vnd: float, cfg: Optional[dict] = None) -> dict:
+    """Lãi/lỗ: pct theo giá; roe = % trên vốn tự có (× đòn bẩy); vnd đã trừ chi phí margin."""
     if price is None or not t["entry"]:
-        return {"pct": None, "vnd": None}
+        return {"pct": None, "vnd": None, "roe": None, "interest": 0.0}
     s = 1 if t["side"] == "buy" else -1
-    return {"pct": s * (price - t["entry"]) / t["entry"] * 100,
-            "vnd": s * (price - t["entry"]) * to_vnd * t["qty"] if t["qty"] else None}
+    pct = s * (price - t["entry"]) / t["entry"] * 100
+    interest = _interest(t, to_vnd, cfg)
+    gross = s * (price - t["entry"]) * to_vnd * t["qty"] if t["qty"] else None
+    equity = t["entry"] * to_vnd * t["qty"] / _lev(t) if t["qty"] else None
+    vnd = gross - interest if gross is not None else None
+    return {"pct": pct, "vnd": vnd, "interest": interest,
+            "roe": vnd / equity * 100 if (vnd is not None and equity) else pct * _lev(t)}
 
 
 def journal_view() -> dict:
     """Dữ liệu nhật ký cho giao diện: lệnh mở (lãi/lỗ theo giá hiện tại) + lệnh đã đóng gần đây."""
     q = live.quotes()
+    settings = risk.get_settings()
     out_open, out_closed = [], []
     for t in list_trades("open"):
         a = risk.asset_info(t["key"], q)
@@ -160,21 +200,48 @@ def journal_view() -> dict:
         p = (q.get(t["key"]) or {}).get("price")
         price = p * scale if p else None
         to_vnd = _to_vnd(t, q)
-        out_open.append({**t, "dec": dec, "scale": scale, "to_vnd": to_vnd, "price": price,
-                         "pnl": _pnl(t, price, to_vnd), "unit": a["unit"] if a else "",
+        cfg = margin_cfg(t, settings)
+        out_open.append({**t, "dec": dec, "scale": scale, "to_vnd": to_vnd, "price": price, "lev": _lev(t),
+                         "mcfg": cfg, "pnl": _pnl(t, price, to_vnd, cfg), "unit": a["unit"] if a else "",
                          "now_class": risk.level_of(t["risk_now"] or 0)[1],
                          "entry_class": risk.level_of(t["risk_entry"] or 0)[1],
                          "alerts": json.loads(t["alerts"] or "[]")[-3:][::-1], "created_vn": _vn(t["created_at"]),
-                         "sugg": suggestion(t)})
+                         "sugg": suggestion(t), "margin": margin_view(t, price, cfg, to_vnd)})
     for t in list_trades("closed", 20):
         a = risk.asset_info(t["key"], q)
-        out_closed.append({**t, "dec": a["dec"] if a else 2, "pnl": _pnl(t, t["close_price"], _to_vnd(t, q)),
+        out_closed.append({**t, "dec": a["dec"] if a else 2, "lev": _lev(t),
+                           "pnl": _pnl(t, t["close_price"], _to_vnd(t, q), margin_cfg(t, settings)),
                            "created_vn": _vn(t["created_at"]), "closed_vn": _vn(t["closed_at"]),
                            "entry_class": risk.level_of(t["risk_entry"] or 0)[1]})
+    loans = [t["margin"] for t in out_open if t["margin"]]
     return {"open": out_open, "closed": out_closed,
             "realized": sum(t["pnl"]["vnd"] or 0 for t in out_closed),
             "floating": sum(t["pnl"]["vnd"] or 0 for t in out_open),
-            "settings": risk.get_settings()}
+            "loan_total": sum(m["loan"] or 0 for m in loans),
+            "interest_total": sum(t["pnl"]["interest"] for t in out_open),
+            "n_call": sum(1 for m in loans if m["state"] in ("call", "force")),
+            "settings": settings}
+
+
+def margin_view(t: dict, price: Optional[float], cfg: Optional[dict], to_vnd: float) -> Optional[dict]:
+    """Margin của lệnh đang mở cho nhật ký (theo sàn của lệnh): ngưỡng call / xử lý, chỉ số ký quỹ theo
+    giá hiện tại và trạng thái (ok / near / call / force)."""
+    lev = _lev(t)
+    if not cfg:
+        return None
+    s = 1 if t["side"] == "buy" else -1
+    ratio = risk.margin_ratio(t["entry"], s, lev, cfg, price) if price else None
+    call, force = risk.margin_levels(t["entry"], s, lev, cfg)
+    loan = t["entry"] * to_vnd * t["qty"] * (1 - 1 / lev) if (t["qty"] and cfg["venue"] != "binance_futures") else None
+    state = "ok"
+    if price and force is not None and s * (price - force) <= 0:
+        state = "force"
+    elif price and call is not None and s * (price - call) <= 0:
+        state = "call"
+    elif price and call is not None and abs(price - call) / price * 100 <= 3:
+        state = "near"
+    return {"lev": lev, "ratio": ratio, "call": call, "force": force, "loan": loan, "state": state,
+            "venue": cfg["venue"], "venue_label": risk.VENUES[cfg["venue"]], **risk.margin_desc(cfg)}
 
 
 def recent_alerts(hours: float = 24) -> List[dict]:
@@ -202,15 +269,18 @@ def monitor() -> dict:
     ctx = risk.context()
     q = ctx["q"]
     new_alerts = 0
+    settings = risk.get_settings()
     for t in opened:
+        cfg = margin_cfg(t, settings) or {}
         ev = risk.evaluate({"key": t["key"], "side": t["side"], "entry": t["entry"], "stop": t["stop"],
-                            "target": t["target"], "qty": t["qty"], "position": True,
-                            "opened_at": t["created_at"]}, ctx)
+                            "target": t["target"], "qty": t["qty"], "position": True, "leverage": _lev(t),
+                            "venue": cfg.get("venue"), "m_call": cfg.get("call"), "m_force": cfg.get("force"),
+                            "m_rate": cfg.get("rate"), "opened_at": t["created_at"]}, ctx)
         if not ev.get("ok"):
             continue
         a = risk.asset_info(t["key"], q)
         price = ev["price"]
-        pnl = _pnl(t, price, _to_vnd(t, q))
+        pnl = _pnl(t, price, _to_vnd(t, q), cfg or None)
         s = 1 if t["side"] == "buy" else -1
         found = []  # (khoá chống trùng, mức, nội dung)
         if t["stop"]:
@@ -224,6 +294,23 @@ def monitor() -> dict:
         if t["target"] and s * (price - t["target"]) >= 0:
             found.append((_alert_key(t["id"], "target"), "TIN",
                           f"Giá {_fmt(price, a['dec'])} đã đạt chốt lời {_fmt(t['target'], a['dec'])}"))
+        m = ev.get("margin")
+        if m:
+            day = datetime.now(VN_TZ).strftime("%Y%m%d")
+            ratio = (f" ({m['ratio_label']} {m['ratio_now']:.2f}{m['ratio_unit']})"
+                     if m["ratio_now"] is not None else "")
+            if m["force_price"] is not None and s * (price - m["force_price"]) <= 0:
+                found.append((_alert_key(t["id"], "force", day), "KHẨN",
+                              f"Giá {_fmt(price, a['dec'])} chạm ngưỡng {m['force_label'].lower()} "
+                              f"{_fmt(m['force_price'], a['dec'])}{ratio} — vị thế có thể bị xử lý"))
+            elif m["call_price"] is not None and s * (price - m["call_price"]) <= 0:
+                found.append((_alert_key(t["id"], "call", day), "KHẨN",
+                              f"{m['call_label']}: giá {_fmt(price, a['dec'])} đã qua ngưỡng "
+                              f"{_fmt(m['call_price'], a['dec'])}{ratio} — nộp thêm tiền hoặc giảm vị thế"))
+            elif m["call_dist_pct"] is not None and m["call_dist_pct"] <= 3:
+                found.append((_alert_key(t["id"], "mnear", day), "CHÚ Ý",
+                              f"Giá {_fmt(price, a['dec'])} còn {m['call_dist_pct']:.1f}% tới ngưỡng "
+                              f"{m['call_label'].lower()} {_fmt(m['call_price'], a['dec'])}{ratio}"))
         base = t["alert_score"] if t["alert_score"] is not None else (t["risk_entry"] or 0)
         new_base = base
         if (ev["market_score"] >= 60 > base) or ev["market_score"] - base >= 15:
@@ -278,6 +365,10 @@ def _notify(t: dict, a: dict, price: float, pnl: dict, ev: dict, fresh: List[tup
     if pnl["pct"] is not None:
         pl = f" · lãi/lỗ {pnl['pct']:+.2f}%" + (f" ({pnl['vnd']:+,.0f} ₫)" if pnl["vnd"] is not None else "")
     lines.append(f"Giá {_fmt(price, a['dec'])} {notifier._esc(a['unit'])}{pl}")
+    if ev.get("margin"):
+        m = ev["margin"]
+        lines.append(f"{notifier._esc(m['venue_label'])} {m['leverage']:.2f}x · {notifier._esc(m['call_label'])} {_fmt(m['call_price'], a['dec'])}"
+                     f" · {notifier._esc(m['force_label'])} {_fmt(m['force_price'], a['dec'])}")
     lines.append(f"Rủi ro hiện tại: <b>{ev['score']}/100 ({ev['level']})</b>")
     lines.append(f"{DASHBOARD_URL}/#lenh")
     if notifier.send_message("\n".join(lines)).get("ok"):

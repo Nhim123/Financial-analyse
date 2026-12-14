@@ -13,7 +13,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.requests import Request
 
 from . import (homepage, live, marketdata, news_service, notifier, recap, risk, storage, telegram_bot,
-               trades)
+               margin_rates, portfolio, trades, us_market, week_ahead)
 from .config import (COLLECT_INTERVAL_SECONDS, LIVE_INTERVAL_SECONDS, MARKET_INTERVAL_SECONDS,
                      NEWS_SOURCES, SOURCES, TELEGRAM_BATCH_MINUTES, TELEGRAM_DIGEST_HOURS, TELEGRAM_ENABLED,
                      TELEGRAM_RECAP_HOUR, VN_LIVE_INTERVAL_SECONDS)
@@ -47,6 +47,18 @@ async def lifespan(app: FastAPI):
     # Dữ liệu chu kỳ chậm (vàng SJC, tỷ giá ngân hàng, lịch sự kiện, sparkline): chạy ngay ở nền.
     scheduler.add_job(marketdata.refresh, "interval", seconds=MARKET_INTERVAL_SECONDS, id="market",
                       max_instances=1, coalesce=True, next_run_time=datetime.now(timezone.utc))
+    # Nhóm ngành chứng khoán Mỹ (Yahoo Finance, trễ ~15 phút): chạy ngay ở nền rồi mỗi 10 phút.
+    scheduler.add_job(us_market.refresh, "interval", seconds=600, id="us_market",
+                      max_instances=1, coalesce=True, next_run_time=datetime.now(timezone.utc))
+    # Tỷ lệ margin trực tiếp từ Binance (funding mỗi phút, lãi vay margin mỗi 10 phút — tự giãn trong module).
+    scheduler.add_job(margin_rates.refresh, "interval", seconds=60, id="margin_rates", max_instances=1,
+                      coalesce=True, next_run_time=datetime.now(timezone.utc))
+    # Danh mục: lưu NAV mỗi 30 phút (ghi đè trong ngày -> mỗi ngày giữ giá trị cuối cùng).
+    scheduler.add_job(portfolio.snapshot_nav, "interval", minutes=30, id="portfolio_nav", max_instances=1,
+                      coalesce=True, next_run_time=datetime.now(timezone.utc) + timedelta(minutes=2))
+    # Lịch tuần tới (sự kiện quốc tế từ tin tức): sau khi đã có lịch & tin, rồi mỗi 6 giờ.
+    scheduler.add_job(week_ahead.refresh, "interval", hours=6, id="week_ahead", max_instances=1, coalesce=True,
+                      next_run_time=datetime.now(timezone.utc) + timedelta(minutes=3))
     # Theo dõi lệnh đang mở: đánh giá lại rủi ro, lãi/lỗ, cảnh báo cắt lỗ/chốt lời/tin bất lợi.
     scheduler.add_job(trades.monitor, "interval", seconds=120, id="trades", max_instances=1, coalesce=True)
     if TELEGRAM_ENABLED:  # nhận lệnh /danhgia, /vaolenh… từ chat Telegram của chủ tài khoản
@@ -65,6 +77,11 @@ async def lifespan(app: FastAPI):
                           timezone="Asia/Ho_Chi_Minh", id="recap", misfire_grace_time=3 * 3600, coalesce=True)
         scheduler.add_job(recap.catch_up, "date", id="recap_catchup",
                           run_date=datetime.now(timezone.utc) + timedelta(seconds=120))
+    if TELEGRAM_ENABLED:
+        # Tối Chủ nhật gửi "Lịch tuần tới" ngay khi nguồn lịch đã sang tuần mới (thử 19:05…23:05, mỗi tuần 1 lần).
+        scheduler.add_job(week_ahead.send_weekly, "cron", day_of_week="sun", hour="19-23", minute=5,
+                          timezone="Asia/Ho_Chi_Minh", id="week_ahead_tg", max_instances=1, coalesce=True,
+                          misfire_grace_time=1800)
     if TELEGRAM_ENABLED and TELEGRAM_DIGEST_HOURS:
         scheduler.add_job(notifier.send_digest, "cron", hour=TELEGRAM_DIGEST_HOURS, minute=0,
                           timezone="Asia/Ho_Chi_Minh", id="digest")
@@ -111,6 +128,22 @@ def home(request: Request):
         return Response(gzip.compress(html.encode("utf-8"), 6), media_type="text/html; charset=utf-8",
                         headers={"Content-Encoding": "gzip", "Vary": "Accept-Encoding"})
     return HTMLResponse(html)
+
+
+@app.get("/api/margin-rates")
+def margin_rates_data():
+    """Funding Binance Futures + lãi vay Binance Margin hiện tại (Cài đặt quản lý vốn hiển thị trực tiếp)."""
+    return {**margin_rates.snapshot(), "auto": risk.get_settings().get("auto_rates", 1) >= 0.5}
+
+
+@app.get("/api/us-market")
+def us_market_data(request: Request):
+    """Nhóm ngành CK Mỹ + cổ phiếu thành viên + đánh giá (tab "CK Mỹ" tải khi mở; ~100 KB nên nén gzip)."""
+    body = json.dumps(us_market.snapshot(), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    if "gzip" in request.headers.get("accept-encoding", ""):
+        return Response(gzip.compress(body, 6), media_type="application/json",
+                        headers={"Content-Encoding": "gzip", "Vary": "Accept-Encoding"})
+    return Response(body, media_type="application/json")
 
 
 @app.get("/stream")
@@ -185,6 +218,44 @@ async def trade_update(tid: int, request: Request):
 async def trade_close(tid: int, request: Request):
     data = await _body(request)
     return trades.close(tid, risk._f(data.get("price")))
+
+
+# ---------------- Quản lý quỹ / danh mục (nhập tay) ----------------
+@app.get("/api/portfolio")
+def portfolio_data():
+    body = json.dumps(portfolio.overview(), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return Response(body, media_type="application/json")
+
+
+@app.post("/portfolio/funds")
+async def portfolio_fund_create(request: Request):
+    return portfolio.save_fund(await _body(request))
+
+
+@app.post("/portfolio/funds/{fid}/update")
+async def portfolio_fund_update(fid: int, request: Request):
+    return portfolio.save_fund(await _body(request), fid)
+
+
+@app.post("/portfolio/funds/{fid}/delete")
+def portfolio_fund_delete(fid: int):
+    return portfolio.delete_fund(fid)
+
+
+@app.post("/portfolio/funds/{fid}/tx")
+async def portfolio_tx_add(fid: int, request: Request):
+    return portfolio.add_tx(fid, await _body(request))
+
+
+@app.post("/portfolio/tx/{tid}/delete")
+def portfolio_tx_delete(tid: int):
+    return portfolio.delete_tx(tid)
+
+
+@app.post("/portfolio/prices")
+async def portfolio_price(request: Request):
+    data = await _body(request)
+    return portfolio.set_price(str(data.get("symbol") or ""), data.get("price"))
 
 
 @app.get("/api/notify/chat-id")

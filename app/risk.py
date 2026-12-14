@@ -14,6 +14,9 @@ Yếu tố thị trường (điểm 50 = trung tính; lệch về phía bất l�
   6. Thanh khoản (cổ phiếu VN)   — giá trị khớp lệnh của mã, tỷ trọng lệnh so với thanh khoản phiên.
   7. Khối ngoại trên mã (VN)     — mua/bán ròng của nhà đầu tư nước ngoài so với thanh khoản.
   8. Độ tin cậy dữ liệu          — kết quả kiểm chứng đa nguồn của giá.
+Margin (vay ký quỹ / đòn bẩy): vốn tự có, tiền vay, giá bị gọi ký quỹ (call margin) và giá bị xử lý
+(bán giải chấp / thanh lý), khoảng cách tới các ngưỡng đó, lãi vay, kịch bản giảm sàn khi hàng chưa về
+(T+2) — các kiểm tra margin cộng vào điểm rủi ro như kiểm tra quản lý vốn, kèm phần cộng theo đòn bẩy.
 Đây là đánh giá định lượng để tham khảo, KHÔNG phải khuyến nghị mua/bán.
 """
 import json
@@ -22,12 +25,28 @@ import re
 from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional, Tuple
 
-from . import levels, live, marketdata, news_service, storage
+from . import levels, live, margin_rates, marketdata, news_service, storage
 from .config import CRYPTO, EXTRA_CRYPTO
 from .market_tone import aggregate as tone_aggregate, market_effects
 
 VN_TZ = timezone(timedelta(hours=7))
-_DEFAULT_SETTINGS = {"capital": 0.0, "max_risk_pct": 2.0, "max_pos_pct": 20.0}
+_DEFAULT_SETTINGS = {"capital": 0.0, "max_risk_pct": 2.0, "max_pos_pct": 20.0,
+                     # Giá trị margin MẶC ĐỊNH điền sẵn cho từng lệnh (mỗi lệnh chỉnh riêng được):
+                     # SSI — lãi vay %/năm, tỷ lệ call / xử lý (%), đòn bẩy tối đa tự đặt cho cổ phiếu;
+                     # Binance — funding Futures (%/8h), Margin Level call / thanh lý của Binance Margin,
+                     # lãi vay Binance Margin (%/năm), đòn bẩy tối đa tự đặt cho coin;
+                     # hàng hoá (tuỳ chỉnh) — ký quỹ duy trì (%).
+                     "margin_rate": 13.5, "max_leverage": 2.0, "call_pct": 35.0, "force_pct": 30.0,
+                     "bn_funding": 0.01, "bn_ml_call": 1.3, "bn_ml_liq": 1.1, "bn_margin_rate": 10.0,
+                     "max_lev_crypto": 10.0, "lev_mm_pct": 0.5, "auto_rates": 1.0}
+# Giới hạn hợp lệ khi lưu cài đặt.
+_SETTING_RANGES = (("capital", 0, 1e15), ("max_risk_pct", 0.1, 100), ("max_pos_pct", 1, 100),
+                   ("margin_rate", 0, 60), ("max_leverage", 1, 125), ("call_pct", 5, 95), ("force_pct", 1, 90),
+                   ("bn_funding", -1, 1), ("bn_ml_call", 1.01, 5), ("bn_ml_liq", 1.0, 3),
+                   ("bn_margin_rate", 0, 200), ("max_lev_crypto", 1, 125), ("lev_mm_pct", 0.1, 50),
+                   ("auto_rates", 0, 1))
+VN_MAX_LEVERAGE = 2.0   # tỷ lệ ký quỹ ban đầu tối thiểu 50% theo quy định giao dịch ký quỹ ở Việt Nam
+VN_FLOOR_PCT = 7.0      # biên độ sàn HOSE — kịch bản giảm sàn liên tiếp khi hàng chưa về (T+2)
 _CRYPTO_DEC = {"BTC": 0, "ETH": 1, "BNB": 1, "SOL": 2, "XRP": 4, "ADA": 4, "DOGE": 4, "AVAX": 2}
 _CRYPTO_VOL = {"BTC": 3.0, "ETH": 4.0}
 
@@ -93,7 +112,7 @@ def get_settings() -> dict:
 
 def save_settings(data: dict) -> dict:
     s = get_settings()
-    for k, lo, hi in (("capital", 0, 1e15), ("max_risk_pct", 0.1, 100), ("max_pos_pct", 1, 100)):
+    for k, lo, hi in _SETTING_RANGES:
         raw = data.get(k)
         if isinstance(raw, (int, float)):
             v = float(raw)
@@ -103,6 +122,10 @@ def save_settings(data: dict) -> dict:
             v = _f(raw)
         if v is not None:
             s[k] = max(lo, min(hi, v))
+    if s["force_pct"] >= s["call_pct"]:  # ngưỡng xử lý luôn thấp hơn ngưỡng call
+        s["force_pct"] = max(1.0, s["call_pct"] - 5)
+    if s["bn_ml_liq"] >= s["bn_ml_call"]:
+        s["bn_ml_liq"] = max(1.0, s["bn_ml_call"] - 0.2)
     storage.kv_set("risk_settings", json.dumps(s))
     return s
 
@@ -411,6 +434,255 @@ def _money(a: dict, entry: float, stop: Optional[float], target: Optional[float]
             "checks": [{"status": st, "label": lb, "detail": dt} for st, lb, dt in checks]}
 
 
+def leverage_of(req: dict) -> float:
+    """Đòn bẩy từ yêu cầu: 'leverage' (2 = 2x) hoặc 'loan_pct' (tỷ lệ vay, 50 = vay 50% -> 2x)."""
+    lev = _f(req.get("leverage"))
+    if lev is None:
+        loan = _f(req.get("loan_pct"))
+        if loan is not None and 0 < loan < 100:
+            lev = 100 / (100 - loan)
+    return lev if lev and lev > 1 + 1e-9 else 1.0
+
+
+# ---------------------------------------------------------------------------
+# Margin theo sàn — mỗi lệnh mang cấu hình riêng (venue + 3 thông số call / force / rate):
+#   ssi              call, force: tỷ lệ ký quỹ (vốn tự có / giá trị CK) % · rate: lãi vay %/năm
+#   binance_futures  call: margin ratio cảnh báo % (thanh lý ở 100%) · force: MMR % · rate: funding %/8h
+#   binance_margin   call, force: Margin Level (tài sản / nợ) · rate: lãi vay %/năm
+#   custom           call: tỷ lệ ký quỹ % (trống = cảnh báo khi mất 50% ký quỹ) · force: ký quỹ duy trì %
+# ---------------------------------------------------------------------------
+VENUES = {"ssi": "SSI · giao dịch ký quỹ", "binance_futures": "Binance Futures (USDⓈ-M)",
+          "binance_margin": "Binance Margin (cross/isolated)", "custom": "Tuỳ chỉnh"}
+_BN_MMR = {"BTC": 0.4, "ETH": 0.5}   # tỷ lệ duy trì bậc 1 (vị thế nhỏ) của Binance Futures; coin khác ~1%
+BN_MARGIN_MAX_LEV = 10.0             # Binance Margin isolated tối đa 10x (cross 3x/5x)
+
+
+def default_venue(a: dict) -> str:
+    return "ssi" if a["cls"] == "vn" else ("binance_futures" if a["cls"] == "crypto" else "custom")
+
+
+def venue_defaults(venue: str, symbol: str, settings: dict, side: int = 1) -> dict:
+    """Thông số điền sẵn cho một sàn (từ Cài đặt; MMR Futures theo coin). Bật "tự cập nhật" thì
+    funding (Futures) / lãi vay (Margin) lấy trực tiếp từ Binance, mất kết nối mới dùng Cài đặt."""
+    d = _venue_settings(venue, symbol, settings)
+    if settings.get("auto_rates", 1) >= 0.5:
+        live_rate = margin_rates.live_rate(venue, symbol, side)
+        if live_rate is not None:
+            d["rate"] = live_rate
+    return d
+
+
+def _venue_settings(venue: str, symbol: str, settings: dict) -> dict:
+    if venue == "ssi":
+        return {"call": settings["call_pct"], "force": settings["force_pct"], "rate": settings["margin_rate"]}
+    if venue == "binance_futures":
+        return {"call": 80.0, "force": _BN_MMR.get(symbol, 1.0), "rate": settings["bn_funding"]}
+    if venue == "binance_margin":
+        return {"call": settings["bn_ml_call"], "force": settings["bn_ml_liq"], "rate": settings["bn_margin_rate"]}
+    return {"call": None, "force": settings["lev_mm_pct"], "rate": settings["margin_rate"]}
+
+
+def margin_cfg(req: dict, a: dict, settings: dict) -> Tuple[dict, List[str]]:
+    """Cấu hình margin của lệnh từ yêu cầu (venue, m_call, m_force, m_rate) — thiếu thì lấy mặc định."""
+    venue = req.get("venue") if req.get("venue") in VENUES else default_venue(a)
+    if a["cls"] == "vn":
+        venue = "ssi"  # cổ phiếu VN chỉ có ký quỹ chứng khoán
+    elif venue == "ssi":
+        venue = default_venue(a)
+    side = -1 if str(req.get("side", "buy")).lower() in ("sell", "ban", "bán", "short") else 1
+    cfg = {"venue": venue, **venue_defaults(venue, a["symbol"], settings, side)}
+    for k in ("call", "force", "rate"):
+        v = _f(req.get(f"m_{k}"))
+        if v is not None:
+            cfg[k] = v
+    errs = []
+    c, fo = cfg["call"], cfg["force"]
+    if venue in ("ssi", "custom"):
+        if not 0 < fo < 100 or (c is not None and not fo < c < 100):
+            errs.append("Margin: tỷ lệ xử lý phải > 0 và nhỏ hơn tỷ lệ call (< 100%)")
+    elif venue == "binance_futures":
+        if not 0 < fo < 50 or not 0 < c <= 100:
+            errs.append("Binance Futures: MMR trong (0, 50)% và cảnh báo margin ratio trong (0, 100]%")
+    elif not 1 <= fo < c:
+        errs.append("Binance Margin: Margin Level thanh lý phải ≥ 1 và nhỏ hơn Margin Level call")
+    return cfg, errs
+
+
+def _margin_price(entry: float, side: int, lev: float, ratio: float) -> Optional[float]:
+    """Giá tại đó (vốn tự có / giá trị vị thế) giảm về `ratio` (0–1). Vay = entry×(1−1/L)/đơn vị.
+    MUA: p = entry×(1−1/L)/(1−ratio); BÁN khống: p = entry×(1+1/L)/(1+ratio)."""
+    if lev <= 1:
+        return None
+    return entry * (1 - 1 / lev) / (1 - ratio) if side > 0 else entry * (1 + 1 / lev) / (1 + ratio)
+
+
+def margin_levels(entry: float, side: int, lev: float, cfg: dict) -> Tuple[Optional[float], Optional[float]]:
+    """(giá call/cảnh báo, giá xử lý/thanh lý) theo sàn."""
+    v, c, fo = cfg["venue"], cfg["call"], cfg["force"]
+    if lev <= 1:
+        return None, None
+    if v == "binance_margin":  # Margin Level = tài sản / nợ
+        def at(ml):
+            return ml * entry * (1 - 1 / lev) if side > 0 else entry * (1 + 1 / lev) / ml
+        return at(c), at(fo)
+    if v == "binance_futures":  # margin ratio = ký quỹ duy trì / số dư ký quỹ; thanh lý ở 100%
+        return _margin_price(entry, side, lev, fo / 100 / (c / 100)), _margin_price(entry, side, lev, fo / 100)
+    force = _margin_price(entry, side, lev, fo / 100)
+    if c is None:  # tuỳ chỉnh không có ngưỡng call: cảnh báo khi mất 50% ký quỹ
+        return (entry * (1 - 0.5 / lev) if side > 0 else entry * (1 + 0.5 / lev)), force
+    return _margin_price(entry, side, lev, c / 100), force
+
+
+def margin_ratio(entry: float, side: int, lev: float, cfg: dict, price: float) -> Optional[float]:
+    """Chỉ số ký quỹ theo cách sàn hiển thị: SSI/tuỳ chỉnh — tỷ lệ ký quỹ %; Binance Futures — margin
+    ratio % (thanh lý ở 100%); Binance Margin — Margin Level."""
+    if lev <= 1 or not price:
+        return None
+    er = (1 - entry * (1 - 1 / lev) / price) if side > 0 else (entry * (1 + 1 / lev) - price) / price
+    v = cfg["venue"]
+    if v == "binance_futures":
+        return 999.0 if er <= 0 else min(999.0, cfg["force"] / er)
+    if v == "binance_margin":
+        return price / (entry * (1 - 1 / lev)) if side > 0 else entry * (1 + 1 / lev) / price
+    return er * 100
+
+
+def margin_cost_day(cfg: dict, pos_vnd: Optional[float], lev: float) -> Optional[float]:
+    """Chi phí giữ vị thế mỗi ngày (₫): Futures — funding 3 lần/ngày trên giá trị danh nghĩa (giả định
+    phía mình trả); còn lại — lãi vay trên tiền vay."""
+    if not pos_vnd or lev <= 1:
+        return None
+    if cfg["venue"] == "binance_futures":
+        return pos_vnd * cfg["rate"] / 100 * 3
+    return pos_vnd * (1 - 1 / lev) * cfg["rate"] / 100 / 365
+
+
+def margin_desc(cfg: dict) -> dict:
+    v, c, fo, r = cfg["venue"], cfg["call"], cfg["force"], cfg["rate"]
+    if v == "binance_futures":
+        return {"call_label": "Cảnh báo margin ratio", "force_label": "Thanh lý (liquidation)",
+                "call_desc": f"margin ratio {c:g}%", "force_desc": f"MMR {fo:g}%", "rate_desc": f"funding {r:g}%/8h",
+                "ratio_label": "Margin ratio", "ratio_unit": "%", "ratio_hint": "thanh lý ở 100%"}
+    if v == "binance_margin":
+        return {"call_label": "Margin call", "force_label": "Thanh lý (liquidation)",
+                "call_desc": f"Margin Level {c:g}", "force_desc": f"Margin Level {fo:g}",
+                "rate_desc": f"lãi vay {r:g}%/năm", "ratio_label": "Margin Level", "ratio_unit": "",
+                "ratio_hint": f"call {c:g} · thanh lý {fo:g}"}
+    if v == "ssi":
+        return {"call_label": "Call margin", "force_label": "Bán giải chấp (force sell)",
+                "call_desc": f"tỷ lệ {c:g}%", "force_desc": f"tỷ lệ {fo:g}%", "rate_desc": f"lãi vay {r:g}%/năm",
+                "ratio_label": "Tỷ lệ ký quỹ", "ratio_unit": "%", "ratio_hint": f"call {c:g}% · xử lý {fo:g}%"}
+    return {"call_label": "Call margin" if c is not None else "Mất 50% ký quỹ", "force_label": "Thanh lý",
+            "call_desc": f"tỷ lệ {c:g}%" if c is not None else "50% ký quỹ", "force_desc": f"duy trì {fo:g}%",
+            "rate_desc": f"lãi vay {r:g}%/năm", "ratio_label": "Tỷ lệ ký quỹ", "ratio_unit": "%",
+            "ratio_hint": f"thanh lý ở {fo:g}%"}
+
+
+def _margin(a: dict, side: int, lev: float, cfg: dict, entry: float, stop: Optional[float],
+            target: Optional[float], qty: Optional[float], to_vnd: float, settings: dict, price_now: float,
+            risk_amt: Optional[float], days_held: float = 0.0) -> Optional[dict]:
+    """Phân tích margin của lệnh dùng vay ký quỹ / đòn bẩy theo cấu hình sàn. None nếu không vay."""
+    if lev <= 1:
+        return None
+    vn, venue = a["cls"] == "vn", cfg["venue"]
+    desc = margin_desc(cfg)
+    pos0 = entry * to_vnd * qty if qty else None                 # giá trị vị thế lúc vào (₫)
+    equity0 = pos0 / lev if pos0 else None                       # vốn tự có / ký quỹ bỏ ra
+    loan = (pos0 - equity0 if venue != "binance_futures" else None) if pos0 else None
+    call_price, force_price = margin_levels(entry, side, lev, cfg)
+    ref = price_now or entry
+
+    def dist(p):  # % giá còn phải đi (theo hướng bất lợi) trước khi chạm ngưỡng
+        return None if p is None else side * (ref - p) / ref * 100
+
+    cost_day = margin_cost_day(cfg, pos0, lev)
+    cost_month_pct = (cfg["rate"] * 3 * 30 if venue == "binance_futures"
+                      else cfg["rate"] / 12 * (1 - 1 / lev))   # % giá cần đi mỗi tháng để bù chi phí
+    checks = []
+    if vn and lev > VN_MAX_LEVERAGE + 1e-9:
+        checks.append(("bad", f"Đòn bẩy {lev:.2f}x vượt mức cho phép",
+                       "Tỷ lệ ký quỹ ban đầu tối thiểu 50% (tối đa 2x) theo quy định giao dịch ký quỹ"))
+    if venue == "binance_margin" and lev > BN_MARGIN_MAX_LEV + 1e-9:
+        checks.append(("bad", f"Đòn bẩy {lev:.2f}x vượt mức Binance Margin",
+                       "Isolated tối đa 10x, cross 3x (5x với Cross Margin Pro)"))
+    lim = settings["max_leverage"] if vn else settings["max_lev_crypto"]
+    if lev > lim + 1e-9:
+        checks.append(("bad" if lev > lim * 1.5 else "warn", f"Đòn bẩy {lev:.2f}x",
+                       f"Vượt giới hạn tự đặt {lim:g}x cho {'cổ phiếu' if vn else 'coin / hàng hoá'}"))
+    force_word = desc["force_label"].split(" (")[0].lower()
+    d_force = dist(force_price)
+    if d_force is not None and d_force <= 0:
+        checks.append(("bad", f"Đã ở ngưỡng {force_word}",
+                       f"Với {lev:.2f}x và {desc['force_desc']}, vị thế bị {force_word} ngay — giảm đòn bẩy"))
+        d_force = None  # không chấm thêm khoảng cách
+    elif dist(call_price) is not None and dist(call_price) <= 0:
+        checks.append(("bad" if venue == "binance_margin" else "warn", f"Đã ở ngưỡng {desc['call_label'].lower()}",
+                       f"Với {lev:.2f}x, {desc['ratio_label'].lower()} ngay khi vào đã chạm {desc['call_desc']}"
+                       + (" — mức call/thanh lý isolated khác nhau theo cặp, kiểm tra trên Binance"
+                          if venue == "binance_margin" else "")))
+    if d_force is not None:
+        n_vol = d_force / a["vol"] if a["vol"] else 99
+        st = "bad" if n_vol < 3 else ("warn" if n_vol < 6 else "ok")
+        checks.append((st, f"Cách giá {force_word} {d_force:.1f}%",
+                       f"≈ {max(n_vol, 0):.1f} lần biến động ngày điển hình (~{a['vol']:g}%)"
+                       + (" — rất dễ bị xử lý" if st == "bad" else (" — khá sát" if st == "warn" else ""))))
+    if stop and force_price is not None and side * (stop - force_price) <= 0:
+        checks.append(("bad", "Cắt lỗ nằm sau ngưỡng bị xử lý",
+                       f"Vị thế bị {force_word} ở {force_price:,.{a['dec']}f} trước khi chạm cắt lỗ — kéo cắt lỗ "
+                       "lên hoặc giảm đòn bẩy"))
+    elif stop and call_price is not None and side * (stop - call_price) <= 0 and venue != "custom":
+        checks.append(("warn", f"Cắt lỗ sau ngưỡng {desc['call_label'].lower()}",
+                       f"Chạm {desc['call_label'].lower()} ở {call_price:,.{a['dec']}f} trước khi chạm cắt lỗ"))
+    elif not stop:
+        checks.append(("bad", "Dùng margin mà không có cắt lỗ",
+                       f"Lỗ khuếch đại {lev:.2f} lần trên vốn tự có, chỉ dừng khi bị xử lý"))
+    if vn:  # hàng mua chưa về (T+2): không bán được dù giá giảm sàn liên tiếp
+        p2 = entry * (1 - VN_FLOOR_PCT / 100) ** 2
+        r2 = margin_ratio(entry, side, lev, cfg, p2)
+        stress = {"label": f"2 phiên giảm sàn (−{VN_FLOOR_PCT:g}%/phiên) khi hàng chưa về", "price": p2,
+                  "ratio": r2, "loss_equity_pct": (1 - p2 / entry) * lev * 100}
+        if r2 <= cfg["force"]:
+            checks.append(("bad", "Kịch bản T+2 chạm ngưỡng xử lý",
+                           f"{stress['label']}: tỷ lệ ký quỹ còn {r2:.1f}% ≤ {cfg['force']:g}%"))
+        elif r2 <= cfg["call"]:
+            checks.append(("warn", "Kịch bản T+2 bị call margin",
+                           f"{stress['label']}: tỷ lệ ký quỹ còn {r2:.1f}% ≤ {cfg['call']:g}%"))
+    else:  # biến động ngược chiều mạnh gấp 3 lần ngày điển hình
+        move = 3 * a["vol"] / 100
+        p3 = entry * (1 - side * move)
+        stress = {"label": f"Biến động ngược chiều {3 * a['vol']:g}% (3× ngày điển hình)", "price": p3,
+                  "ratio": margin_ratio(entry, side, lev, cfg, p3), "loss_equity_pct": move * lev * 100}
+        if force_price is not None and side * (p3 - force_price) <= 0:
+            checks.append(("bad", f"Biến động mạnh là bị {force_word}",
+                           f"{stress['label']} đưa giá tới {p3:,.{a['dec']}f}, vượt giá {force_word}"))
+    loss_eq_pct = risk_amt / equity0 * 100 if (risk_amt and equity0) else None
+    if loss_eq_pct is not None and loss_eq_pct > 30:
+        checks.append(("warn", f"Chạm cắt lỗ mất {loss_eq_pct:.1f}% vốn tự có của lệnh",
+                       f"Đòn bẩy {lev:.2f}x khuếch đại lỗ"))
+    capital = settings["capital"] or 0
+    if capital > 0 and equity0 and equity0 > capital:
+        checks.append(("bad", "Không đủ vốn tự có", f"Cần {equity0:,.0f} ₫ ký quỹ, vốn {capital:,.0f} ₫"))
+    if cost_day and target:
+        profit_pct = abs(target - entry) / entry * 100
+        if profit_pct and cost_month_pct > 0.25 * profit_pct:
+            checks.append(("warn", "Chi phí margin ăn mòn lợi nhuận",
+                           f"{desc['rate_desc'].capitalize()} ≈ {cost_month_pct:.2f}% giá/tháng so với mục tiêu "
+                           f"{profit_pct:.1f}%"))
+    return {
+        "venue": venue, "venue_label": VENUES[venue], "cfg": cfg, **desc,
+        "leverage": lev, "loan_pct": (1 - 1 / lev) * 100, "pos_vnd": pos0, "equity": equity0, "loan": loan,
+        "call_price": call_price, "force_price": force_price,
+        "call_dist_pct": dist(call_price), "force_dist_pct": d_force,
+        "ratio_now": margin_ratio(entry, side, lev, cfg, ref),
+        "cost_day": cost_day, "cost_month_pct": cost_month_pct,
+        "cost_accrued": cost_day * days_held if cost_day else None,
+        "loss_equity_pct": loss_eq_pct, "stress": stress,
+        "power": capital * lev if capital > 0 else None,   # sức mua tối đa (₫)
+        "lev_add": round(min(20.0, 10 * math.log2(lev)), 1),
+        "checks": [{"status": st, "label": lb, "detail": dt} for st, lb, dt in checks],
+    }
+
+
 def level_of(score: float) -> Tuple[str, str]:
     return ("Thấp", "lo") if score < 35 else (("Trung bình", "mid") if score < 60 else ("Cao", "hi"))
 
@@ -452,14 +724,28 @@ def evaluate(req: dict, ctx: Optional[dict] = None, open_same: int = 0) -> dict:
         errors.append("Cắt lỗ / chốt lời phải lớn hơn 0")
     if qty is not None and qty <= 0:
         errors.append("Khối lượng phải lớn hơn 0")
+    lev = leverage_of(req)
+    if lev > 125:
+        errors.append("Đòn bẩy tối đa 125x")
+    settings = get_settings()
+    mcfg, merr = margin_cfg(req, a, settings)
+    if lev > 1:
+        errors += merr
     if a["cls"] == "vn" and q.get("ceil") and q.get("floor") and entry > 0 and not position:
         if not (q["floor"] * a["scale"] - 1e-9 <= entry <= q["ceil"] * a["scale"] + 1e-9):
             errors.append(f"Giá vào ngoài biên độ phiên: sàn {q['floor'] / 1000:,.2f} – trần {q['ceil'] / 1000:,.2f}")
     if errors:
         return {"ok": False, "errors": errors}
 
-    settings = get_settings()
     money = _money(a, entry, stop, target, qty, settings, q_all, open_same, side)
+    days_held = 0.0
+    if req.get("opened_at"):
+        try:
+            days_held = max(0.0, (ctx["now"] - datetime.fromisoformat(req["opened_at"])).total_seconds() / 86400)
+        except (TypeError, ValueError):
+            pass
+    margin = _margin(a, side, lev, mcfg, entry, stop, target, qty, money["to_vnd"], settings, price,
+                     money["risk_amt"], days_held)
     related = _related_news(a, ctx)
     ev_factor, events = _events(a, ctx)
     factors = [_market_trend(a, side, ctx), _policy(a, side, ctx), _news(a, side, related), ev_factor,
@@ -469,9 +755,10 @@ def evaluate(req: dict, ctx: Optional[dict] = None, open_same: int = 0) -> dict:
     factors.append(_data_quality(a, ctx))
     used = [f for f in factors if f["kind"] != "na"]
     market_score = sum(f["score"] * f["weight"] for f in used) / sum(f["weight"] for f in used)
-    n_bad = sum(c["status"] == "bad" for c in money["checks"])
-    n_warn = sum(c["status"] == "warn" for c in money["checks"])
-    total = min(100.0, market_score + 8 * n_bad + 3 * n_warn)
+    all_checks = money["checks"] + (margin["checks"] if margin else [])
+    n_bad = sum(c["status"] == "bad" for c in all_checks)
+    n_warn = sum(c["status"] == "warn" for c in all_checks)
+    total = min(100.0, market_score + 8 * n_bad + 3 * n_warn + (margin["lev_add"] if margin else 0))
     lvl, lvl_cls = level_of(total)
     mlvl, mcls = level_of(market_score)
     worst = sorted((f for f in used if f["kind"] == "risk"), key=lambda f: -f["score"] * f["weight"])
@@ -490,7 +777,10 @@ def evaluate(req: dict, ctx: Optional[dict] = None, open_same: int = 0) -> dict:
         "score": round(total), "level": lvl, "level_class": lvl_cls,
         "market_score": round(market_score), "market_level": mlvl, "market_class": mcls,
         "money_status": "bad" if n_bad else ("warn" if n_warn else "ok"),
-        "factors": factors, "money": money,
+        "factors": factors, "money": money, "margin": margin, "leverage": lev,
+        "margin_status": (None if not margin else ("bad" if any(c["status"] == "bad" for c in margin["checks"])
+                                                   else ("warn" if any(c["status"] == "warn" for c in margin["checks"])
+                                                         else "ok"))),
         "top_risks": [f["name"] for f in worst[:3]],
         "news": [{"title": n["vi_title"], "link": n["link"], "source": n["source_label"],
                   "age": n["age_hours"], "direction": n["impact"].get("direction"),

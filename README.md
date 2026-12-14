@@ -63,7 +63,7 @@ Sau khi chạy (cách nào cũng được), mở trình duyệt: **http://localh
     4 lĩnh vực** (Chứng khoán thế giới · Vàng & Dầu · Tiền mã hoá · CK Việt Nam — mỗi nhóm 3 tin mới
     nhất kèm nhãn Dovish/Hawkish của nhóm, nút **"Xem thêm"** mở trang tin riêng của lĩnh vực),
     Tăng/Giảm mạnh nhất (Thế giới · VN30 · HNX30, nút xem bảng xếp hạng đầy đủ), cảnh báo quan
-    trọng, heatmap 12 chỉ số ngành HOSE, lịch sự kiện kinh tế trong tuần.
+    trọng, heatmap 12 chỉ số ngành HOSE (chọn kỳ **Ngày / Tuần / Tháng / Năm**: % so với tham chiếu, hoặc so với đóng cửa phiên cuối trước đầu tuần / tháng / năm — cập nhật theo giá trực tiếp), lịch sự kiện kinh tế trong tuần.
   - **Trang tin theo lĩnh vực** (`#tin-the-gioi`, `#tin-hang-hoa`, `#tin-crypto`, `#tin-viet-nam`) —
     toàn bộ tin của lĩnh vực (tối đa `NEWS_MAX_PER_CLASS` = 20), mỗi tin có mức ảnh hưởng, số nguồn
     xác nhận, giọng điệu Dovish/Hawkish (kèm từ khoá tín hiệu, có xử lý phủ định như "rate hike
@@ -73,6 +73,20 @@ Sau khi chạy (cách nào cũng được), mở trình duyệt: **http://localh
     đưa về Tổng quan.
   - **Cổ phiếu Việt Nam** — bảng giá 14 mã HOSE thanh khoản lớn nhất ("Xem tất cả" = toàn sàn),
     độ rộng thị trường, thanh khoản phiên so với TB20, dòng tiền chủ động, khối ngoại ròng, tin VN.
+  - **CK Mỹ** — 11 nhóm ngành S&P 500 (quỹ Sector SPDR) và ~230 cổ phiếu lớn nhất các ngành, dữ liệu
+    Yahoo Finance (trễ ~15 phút, lấy mỗi 10 phút): chọn kỳ Hôm nay / 1 tuần / 1, 3, 6 tháng / YTD / 1 năm;
+    heatmap ngành (ô theo tổng tài sản quỹ) → bấm ngành để xem heatmap cổ phiếu (ô theo vốn hoá); bảng
+    đánh giá (xếp hạng, so với trung bình 11 ngành, điểm kỹ thuật kiểu SCTR tự tính, luân chuyển kiểu
+    RRG: Dẫn dắt / Cải thiện / Suy yếu / Tụt hậu); độ rộng, khẩu vị rủi ro (nhóm tấn công XLK·XLY·XLC
+    so với phòng thủ XLP·XLU·XLV), ngành dẫn đầu / tụt hậu. Danh sách cổ phiếu mỗi ngành nằm trong
+    `app/us_market.py` (`MEMBERS`). Yahoo không có API chính thức nên nguồn có thể thay đổi.
+  - **Danh mục** — quản lý quỹ / danh mục đầu tư **nhập tay** (không kết nối tài khoản sàn): nhiều quỹ
+    (vd CK Việt Nam · SSI theo VND, Crypto · Binance theo USD), giao dịch Nạp / Rút tiền, Mua / Bán, Cổ tức
+    tiền, Cổ tức cổ phiếu / thưởng, Phí · thuế, Thu nhập khác. Giá vốn bình quân (gồm phí), lãi/lỗ chưa / đã
+    thực hiện, cổ tức, lãi/lỗ hôm nay, tỷ trọng và phân bổ theo loại tài sản; định giá theo giá trực tiếp
+    (cổ phiếu VN, vàng, dầu, crypto…), tài sản ngoài danh sách (chứng chỉ quỹ, trái phiếu, tiết kiệm…) cập nhật
+    giá tay. NAV / chứng chỉ quỹ (nạp/rút không làm méo hiệu suất) và biểu đồ so với VN-Index / BTC… — NAV
+    lưu tự động mỗi ngày. Xoá giao dịch nhập sai là số liệu tự tính lại. Telegram: `/danhmuc`.
   - **Giá vàng, dầu, crypto** — Bitcoin (biểu đồ 24h, vốn hoá), 8 đồng tiền mã hoá, vàng SJC /
     thế giới, dầu WTI / Brent, bạc, đồng, khí tự nhiên, cà phê.
   - **FX** — 8 cặp tiền kèm giá mua/bán Vietcombank, chỉ số Dovish/Hawkish, tin ngoại hối.
@@ -86,7 +100,7 @@ Sau khi chạy (cách nào cũng được), mở trình duyệt: **http://localh
     cắt lỗ, đạt chốt lời, rủi ro tăng mạnh hoặc có tin bất lợi mới. Vốn & giới hạn rủi ro lưu trong
     database cục bộ. Cùng bộ chấm điểm dùng cho bot Telegram:
     `/danhgia MUA FPT 58.2 SL 56 TP 62 KL 1000` (chỉ đánh giá), `/vaolenh …` (đánh giá + lưu),
-    `/lenhmo`, `/dong 12 [giá]`, `/caidat 500000000 2 20`, `/trogiup` — bot chỉ nhận lệnh từ đúng
+    `/lenhmo`, `/dong 12 [giá]`, `/caidat 500000000 2 20`, `/lichtuan`, `/danhmuc`, `/trogiup` — bot chỉ nhận lệnh từ đúng
     `TELEGRAM_CHAT_ID`. Kết quả là đánh giá định lượng để tham khảo, không phải khuyến nghị mua/bán.
   - **Gợi ý cắt lỗ / chốt lời tham chiếu** (`app/levels.py`, nến ngày SSI / Binance / Yahoo; SJC theo
     biến động % vàng thế giới): ATR(14), hỗ trợ/kháng cự fractal 60 phiên. Lệnh mới — cắt lỗ dưới hỗ trợ gần
@@ -97,6 +111,27 @@ Sau khi chạy (cách nào cũng được), mở trình duyệt: **http://localh
     hướng có lợi, giá vượt chốt lời → mục tiêu kế tiếp. Nhật ký lệnh có cột **Gợi ý** + nút **Áp dụng**,
     cảnh báo (giao diện/Telegram) khi có gợi ý dời cắt lỗ; Telegram `/goiy MUA FPT [giá] [KL]`,
     `/capnhat 12 SL 57 TP 63`. Chỉ là mức tham chiếu kỹ thuật, không phải khuyến nghị đầu tư.
+  - **Margin theo từng lệnh & rủi ro đòn bẩy** — ô **Margin · đòn bẩy** trên form (chọn nhanh: cổ phiếu vay
+    30/40/50%, coin 2–20x). Khi dùng margin, mỗi lệnh chọn **sàn** và thông số riêng (điền sẵn từ Cài đặt):
+    • **SSI** (cổ phiếu): tỷ lệ call / tỷ lệ xử lý (tỷ lệ ký quỹ = (giá trị CK − nợ) / giá trị CK), lãi vay %/năm;
+    • **Binance Futures** USDⓈ-M: MMR (mặc định BTC 0,4%, ETH 0,5%, coin khác 1%), mốc cảnh báo margin ratio
+      (thanh lý ở 100%), funding %/8h trên giá trị danh nghĩa;
+    • **Binance Margin** cross/isolated: Margin Level (tài sản / nợ) call 1,3 và thanh lý 1,1, lãi vay %/năm;
+    • **Tuỳ chỉnh** (hàng hoá): ký quỹ duy trì, tỷ lệ call tuỳ chọn.
+    **Tự cập nhật theo sàn** (bật mặc định trong Cài đặt): funding Binance Futures (mỗi phút, quy về %/8h, kèm
+    đếm ngược tới kỳ funding) và lãi vay Binance Margin VIP 0 (mỗi 10 phút, %/năm — mua vay USDT, bán khống vay
+    coin) lấy trực tiếp từ API công khai của Binance; mất kết nối quá 30 phút thì dùng giá trị nhập tay. SSI không
+    công bố tỷ lệ margin trực tuyến nên vẫn nhập theo hợp đồng.
+    Kết quả: vốn tự có/ký quỹ, tiền vay (hoặc giá trị danh nghĩa), **giá call / cảnh báo** và **giá bán giải
+    chấp / thanh lý**, chỉ số ký quỹ hiện tại theo cách sàn hiển thị, chi phí margin mỗi ngày. Kiểm tra: vượt 2x
+    (cổ phiếu, tỷ lệ ký quỹ ban đầu tối thiểu 50%), vượt 10x (Binance Margin) hoặc giới hạn tự đặt, cắt lỗ nằm
+    sau ngưỡng call/xử lý, khoảng cách tới ngưỡng xử lý theo số lần biến động ngày, kịch bản 2 phiên giảm sàn
+    khi hàng chưa về (T+2) hoặc biến động ngược 3×, % vốn tự có mất khi chạm cắt lỗ, đủ vốn ký quỹ, chi phí
+    margin so với mục tiêu. Các kiểm tra cộng vào điểm rủi ro, thêm tối đa +20 điểm theo đòn bẩy (10×log₂).
+    Cấu hình margin lưu cùng lệnh; nhật ký có cột **Margin** (chỉ số ký quỹ theo giá trực tiếp, ngưỡng, lãi
+    vay/funding tích luỹ — lãi/lỗ đã trừ chi phí, kèm % trên vốn tự có) và cảnh báo khi còn ≤ 3% tới ngưỡng
+    call, bị call margin hoặc chạm ngưỡng xử lý/thanh lý. Telegram: `VAY 50` / `DB 10`, sàn `FUT` / `MG`,
+    thông số `CALL`, `XL` (hoặc `MMR`), `LAI` (hoặc `FUND`) — vd `/danhgia MUA BTC SL 78000 KL 0.05 DB 10 FUT`.
   - Ô tìm kiếm trên thanh công cụ lọc nhanh mã/tên. Nút **⛶** vào chế độ toàn màn hình;
     trên điện thoại các vùng tự xếp 1–2 cột.
 - **Thời gian thực** (không cần tải lại trang, không có nút cập nhật thủ công):
@@ -160,6 +195,12 @@ Luồng hoàn chỉnh: **thu thập → kiểm chứng → hiển thị giao di�
   - ⚡ **Đột biến trong ~1 giờ** — chứng khoán ±1%, hàng hoá ±1.5%, crypto ±3%, tỷ giá ±0.5%.
   - 🦅🕊️ Giọng điệu chính sách tiền tệ đổi chiều (Dovish ↔ Hawkish).
   - 🛡️ Sự cố dữ liệu: chỉ số mất toàn bộ nguồn, các nguồn lệch nhau vượt ngưỡng.
+- **📅 Lịch tuần tới** — tối Chủ nhật (thử 19:05–23:05 giờ VN, ngay khi ForexFactory đã sang tuần mới;
+  mỗi tuần gửi một lần): sự kiện kinh tế mức Cao / Trung bình từng ngày Thứ Hai–Thứ Sáu kèm dự báo, kỳ
+  trước và thị trường dễ bị ảnh hưởng (vd lãi suất Fed → USD, vàng, CK Mỹ, crypto), cùng mục **Diễn biến
+  quốc tế cần theo dõi** (thượng đỉnh, bầu cử, OPEC+, thuế quan, trừng phạt, xung đột… lọc từ tin quan trọng
+  4 ngày qua). Gõ `/lichtuan` để xem bất cứ lúc nào. Trên trang chủ, khung lịch tự chuyển sang tuần tới vào
+  cuối tuần khi nguồn đã có (trước đó hiện tuần vừa qua kèm ghi chú) và có thêm mục diễn biến quốc tế.
 - **🗞 Tóm tắt tin ngày hôm qua** — mỗi sáng lúc `TELEGRAM_RECAP_HOUR` (mặc định 7:00 giờ VN): mọi tin có
   giờ đăng trong ngày hôm qua (gom từ các lần thu thập, kể cả tin sáng nay mới lấy được), số tin / nguồn /
   tin ảnh hưởng cao, giọng điệu Dovish/Hawkish cả ngày + tác động ước tính tới CK, vàng, dầu, crypto, USD,
@@ -207,6 +248,7 @@ Không có API dữ liệu công khai; chỉ giữ các đường dẫn phục v
 - `GET /stream` — luồng giá trực tiếp cho trang chủ (Server-Sent Events)
 - `POST /notify/digest` — nút "✈ Gửi bản tin" · `POST /notify/test` — gửi tin thử
 - `GET /api/notify/chat-id` — liệt kê chat đã nhắn cho bot (bước 4 cài Telegram)
+- `GET /api/us-market` — nhóm ngành CK Mỹ + cổ phiếu thành viên + đánh giá (JSON)
 - `GET /health` — kiểm tra server còn chạy
 
 ## Cấu trúc
@@ -226,6 +268,9 @@ app/
   levels.py          # gợi ý cắt lỗ / chốt lời tham chiếu (ATR, hỗ trợ/kháng cự, R, Chandelier)
   telegram_bot.py    # nhận lệnh /danhgia, /vaolenh, /lenhmo, /dong qua Telegram
   recap.py           # tóm tắt tin ngày hôm qua, gửi Telegram 7:00 mỗi sáng
+  portfolio.py       # quản lý quỹ / danh mục nhập tay: giao dịch, giá vốn, NAV/ccq, lịch sử NAV
+  week_ahead.py      # lịch tuần tới + diễn biến quốc tế, gửi Telegram tối Chủ nhật, lệnh /lichtuan
+  margin_rates.py    # funding Binance Futures + lãi vay Binance Margin trực tiếp (Cài đặt quản lý vốn)
   storage.py         # SQLite + audit trail (readings / verifications / news)
   notifier.py        # gửi Telegram: cảnh báo tức thời + bản tin định kỳ
   pipeline.py        # thu thập -> kiểm chứng -> lưu -> dịch -> thông báo

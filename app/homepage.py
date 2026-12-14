@@ -232,12 +232,15 @@ def build(results: List[dict], news: Dict[str, dict], tone: Optional[dict],
     cards = [item(k) for k in CARD_KEYS if price(k)[0] is not None]
     ticker = [{**item(k), "label": lb} for k, lb in TICKER if price(k)[0] is not None]
 
+    # Heatmap ngành: % ngày lấy thẳng từ SSI; tuần/tháng/năm = giá hiện tại / đóng cửa phiên cuối
+    # trước kỳ − 1 (giao diện tự tính lại khi giá đổi và khi chuyển kỳ).
+    sector_base = market.get("sector_base", {})
     sectors = []
     for code, name in VN_SECTORS:
         s = q.get(f"SEC:{code}")
         if s:
             sectors.append({"key": f"SEC:{code}", "name": name, "code": code, "chg": s.get("chg"),
-                            **_heat(s.get("chg"))})
+                            "price": s["price"], "base": sector_base.get(code, {}), **_heat(s.get("chg"))})
 
     # Top movers: Thế giới | VN30 | HNX30 (+ HOSE trong pop-up "Xem tất cả")
     def vn_row(sym: str) -> Optional[dict]:
@@ -446,10 +449,20 @@ def build(results: List[dict], news: Dict[str, dict], tone: Optional[dict],
     alerts.sort(key=lambda a: -a["rank"])
 
     # ---------------- Lịch sự kiện trong tuần (cuối tuần -> tuần kế tiếp) ----------------
-    monday = (now_vn + timedelta(days=7 if now_vn.weekday() >= 5 else 0)).date()
-    monday -= timedelta(days=monday.weekday())
+    # Thứ Bảy / Chủ nhật hiện tuần tới — nếu nguồn lịch chưa sang tuần mới thì giữ tuần vừa qua (kèm kết quả).
+    from . import week_ahead  # import muộn: week_ahead -> notifier -> homepage
+    this_monday = now_vn.date() - timedelta(days=now_vn.weekday())
+    monday = week_ahead.target_monday(now_vn)
     imp_col = {3: DN, 2: "#b45309", 1: "#7d8f86"}
     events = market.get("calendar", [])
+    week_note = None
+    if monday != this_monday and not any(e["dt"][:10] >= monday.isoformat() for e in events):
+        monday = this_monday
+        week_note = "Đang hiện tuần vừa qua — lịch tuần tới có sau khi nguồn cập nhật (chiều tối Chủ nhật)."
+    week_title = ("Lịch sự kiện dự kiến tuần tới" if monday > this_monday else "Lịch sự kiện dự kiến trong tuần")
+    week_range = f"{monday.strftime('%d/%m')} – {(monday + timedelta(days=4)).strftime('%d/%m')}"
+    affects = {e["dt"] + e["title"]: e["affects"] for e in week_ahead.week_events(monday)}
+    wa = week_ahead.snapshot()
     week = []
     for i in range(5):
         day = monday + timedelta(days=i)
@@ -463,7 +476,9 @@ def build(results: List[dict], news: Dict[str, dict], tone: Optional[dict],
                         "dot": imp_col[e["imp"]], "actual": e.get("actual"), "res": _ev_result(e),
                         "detail": " · ".join(x for x in (f"Thực tế {e['actual']}" if e.get("actual") else "",
                                                            f"Dự báo {e['forecast']}" if e["forecast"] else "",
-                                                           f"Kỳ trước {e['previous']}" if e["previous"] else "") if x)}
+                                                           f"Kỳ trước {e['previous']}" if e["previous"] else "",
+                                                           f"Ảnh hưởng: {affects[e['dt'] + e['title']]}"
+                                                           if e["dt"] + e["title"] in affects else "") if x)}
                        for e in shown]})
     # Kết quả đã công bố (ảnh hưởng trung bình trở lên), mới nhất trước.
     results = [{"when": f"{_WEEKDAYS[datetime.fromisoformat(e['dt']).weekday()]} {e['dt'][11:16]}",
@@ -476,6 +491,8 @@ def build(results: List[dict], news: Dict[str, dict], tone: Optional[dict],
         "accent": ACCENT, "vn_open": vn_open, "cards": cards, "ticker": ticker,
         "sectors": sectors, "mover_groups": mover_groups, "alerts": alerts[:6], "alert_count": len(alerts),
         "news_fields": news_fields, "week": week, "has_calendar": bool(events), "ev_results": results,
+        "week_title": week_title, "week_range": week_range, "week_note": week_note,
+        "week_intl": (wa.get("intl") or [])[:6],
         "tone_effects": market_effects(_lean(tone)),
         "board": board, "breadth": breadth, "liquidity": liquidity, "flow": flow,
         "stock_news": stock_news, "commod_news": commod_news, "fx_news": fx_news,

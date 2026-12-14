@@ -21,17 +21,31 @@ from .config import TELEGRAM_CHAT_ID, TELEGRAM_ENABLED
 _offset: Optional[int] = None
 _SIDES = {"MUA": "buy", "BUY": "buy", "LONG": "buy", "BAN": "sell", "BÁN": "sell", "SELL": "sell", "SHORT": "sell"}
 _KEYS = {"SL": "stop", "CL": "stop", "STOP": "stop", "TP": "target", "CT": "target", "TARGET": "target",
-         "KL": "qty", "QTY": "qty", "SOLUONG": "qty"}
+         "KL": "qty", "QTY": "qty", "SOLUONG": "qty", "DB": "leverage", "MARGIN": "leverage",
+         "LEV": "leverage", "VAY": "loan_pct", "CALL": "m_call", "XL": "m_force", "LIQ": "m_force",
+         "MMR": "m_force", "LAI": "m_rate", "FUND": "m_rate"}
+# Sàn margin của lệnh (từ đứng riêng): Binance Futures / Binance Margin / tuỳ chỉnh; cổ phiếu VN luôn là SSI.
+_VENUE_WORDS = {"FUT": "binance_futures", "FUTURES": "binance_futures", "MG": "binance_margin",
+                "ISO": "binance_margin", "CROSS": "binance_margin", "TUYCHINH": "custom"}
+_SETTING_KEYS = ["capital", "max_risk_pct", "max_pos_pct", "margin_rate", "max_leverage", "call_pct", "force_pct",
+                 "bn_funding", "max_lev_crypto", "bn_ml_call", "bn_ml_liq", "bn_margin_rate"]
 _HELP = (
     "<b>FinWatch · Đánh giá rủi ro lệnh</b>\n"
     "/danhgia MUA FPT 58.2 SL 56 TP 62 KL 1000 — chỉ đánh giá\n"
     "/vaolenh MUA BTC 81000 SL 78500 TP 86000 KL 0.05 — đánh giá + lưu nhật ký, theo dõi &amp; cảnh báo\n"
     "   (thêm VITHE nếu là vị thế đã mua từ trước, vd /vaolenh MUA FPT 52 SL 50 KL 1000 VITHE)\n"
+    "   Margin riêng cho lệnh: VAY 50 (vay 50% = 2x) hoặc DB 5 (đòn bẩy 5x)\n"
+    "   · cổ phiếu (SSI): CALL 35 XL 30 LAI 13.5\n"
+    "   · coin: FUT (Binance Futures, MMR 0.4 FUND 0.01) hoặc MG (Binance Margin, CALL 1.3 XL 1.1 LAI 10)\n"
+    "   vd /danhgia MUA BTC SL 78000 KL 0.05 DB 10 FUT MMR 0.4 — bỏ trống thông số = mặc định trong /caidat\n"
     "/goiy MUA FPT [giá] [KL 1000] — gợi ý cắt lỗ / chốt lời tham chiếu (ATR, hỗ trợ/kháng cự)\n"
     "/lenhmo — lệnh đang mở (kèm gợi ý dời cắt lỗ)\n"
     "/capnhat 12 SL 57 TP 63 — sửa cắt lỗ / chốt lời của lệnh #12\n"
     "/dong 12 [giá] — đóng lệnh #12\n"
-    "/caidat 500000000 2 20 — vốn (₫), % rủi ro tối đa/lệnh, % tỷ trọng tối đa/mã\n"
+    "/danhmuc — tổng quan quỹ / danh mục đầu tư (NAV, lãi/lỗ, tỷ trọng)\n"
+    "/lichtuan — lịch sự kiện quan trọng tuần này / tuần tới + diễn biến quốc tế cần theo dõi\n"
+    "/caidat 500000000 2 20 — vốn (₫), % rủi ro tối đa/lệnh, % tỷ trọng tối đa/mã; thêm mặc định margin:\n"
+    "   SSI [lãi %/năm, đòn bẩy tối đa, call %, xử lý %] Binance [funding %/8h, đòn bẩy tối đa, ML call, ML thanh lý, lãi %/năm]\n"
     "Mã: cổ phiếu VN (FPT, HPG…), SJC, XAU, XAG, WTI, BRENT, NG, HG, KC, BTC, ETH…\n"
     "Giá cổ phiếu VN theo nghìn đồng; bỏ trống giá vào = giá hiện tại.\n"
     "<i>Kết quả là đánh giá định lượng để tham khảo, không phải khuyến nghị.</i>"
@@ -54,6 +68,9 @@ def parse_order(args: list) -> dict:
         i += 1
     if any(t.upper() in ("VITHE", "DANGGIU") for t in toks):  # vị thế đã mở từ trước (giá vào cũ)
         req["position"] = True
+    for t in toks:
+        if t.upper() in _VENUE_WORDS:
+            req["venue"] = _VENUE_WORDS[t.upper()]
     while i < len(toks) - 1:
         field = _KEYS.get(toks[i].upper())
         if field:
@@ -99,6 +116,18 @@ def format_eval(ev: dict) -> str:
         lines.append(f"{icon} {_e(c['label'])} — {_e(c['detail'])}")
     if ev["money"]["risk_amt"]:
         lines.append(f"Số tiền rủi ro nếu chạm cắt lỗ: {ev['money']['risk_amt']:,.0f} ₫")
+    m = ev.get("margin")
+    if m:
+        lines += ["", f"<b>Margin · {_e(m['venue_label'])} {m['leverage']:.2f}x</b> (+{m['lev_add']:g} điểm rủi ro)"]
+        if m["equity"]:
+            lines.append(f"Ký quỹ {m['equity']:,.0f} ₫" + (f" · vay {m['loan']:,.0f} ₫" if m["loan"] else "")
+                         + f" · {_e(m['rate_desc'])} ~{m['cost_day']:,.0f} ₫/ngày")
+        lines.append(f"{_e(m['call_label'])} ({_e(m['call_desc'])}) {f(m['call_price'])} · "
+                     f"{_e(m['force_label'])} ({_e(m['force_desc'])}) {f(m['force_price'])}"
+                     + (f" — còn {m['force_dist_pct']:.1f}%" if m["force_dist_pct"] is not None else ""))
+        for c in m["checks"]:
+            icon = {"ok": "✅", "warn": "⚠️", "bad": "❌"}[c["status"]]
+            lines.append(f"{icon} {_e(c['label'])} — {_e(c['detail'])}")
     lines += ["", f"<i>{_e(ev['disclaimer'])}</i>"]
     return "\n".join(lines)
 
@@ -190,14 +219,32 @@ def handle(text: str) -> str:
             return "Cú pháp: /dong 12 [giá đóng]"
         r = trades.close(int(args[0].lstrip("#")), risk._f(args[1]) if len(args) > 1 else None)
         return f"✅ Đã đóng lệnh #{r['id']} tại {r['price']:,g}" if r["ok"] else "❌ " + _e(r["error"])
+    if cmd == "/danhmuc":
+        from . import portfolio  # import muộn
+        return portfolio.telegram_summary()
+    if cmd == "/lichtuan":
+        from . import week_ahead  # import muộn
+        data = week_ahead.refresh()
+        from datetime import date, timedelta
+        if not data["ready"] and date.fromisoformat(data["monday"]) > date.today():
+            # cuối tuần, nguồn chưa sang tuần mới -> gửi tuần vừa qua kèm ghi chú
+            monday = date.fromisoformat(data["monday"]) - timedelta(days=7)
+            data = {**data, "monday": monday.isoformat(), "events": week_ahead.week_events(monday)}
+            return ("<i>Nguồn chưa có lịch tuần tới (thường có từ chiều tối Chủ nhật) — đây là tuần vừa qua.</i>\n"
+                    + week_ahead.build_message(data))
+        return week_ahead.build_message(data)
     if cmd == "/caidat":
+        def desc(s):
+            return (f"vốn {s['capital']:,.0f} ₫ · rủi ro tối đa {s['max_risk_pct']:g}%/lệnh · "
+                    f"tỷ trọng tối đa {s['max_pos_pct']:g}%/mã\nMặc định margin SSI: lãi vay {s['margin_rate']:g}%/năm · "
+                    f"đòn bẩy tối đa {s['max_leverage']:g}x · call {s['call_pct']:g}% · xử lý {s['force_pct']:g}%\n"
+                    f"Binance: funding {s['bn_funding']:g}%/8h · đòn bẩy tối đa {s['max_lev_crypto']:g}x · "
+                    f"Margin Level call {s['bn_ml_call']:g} / thanh lý {s['bn_ml_liq']:g} · lãi {s['bn_margin_rate']:g}%/năm")
         if not args:
-            s = risk.get_settings()
-            return (f"Vốn {s['capital']:,.0f} ₫ · rủi ro tối đa {s['max_risk_pct']:g}%/lệnh · "
-                    f"tỷ trọng tối đa {s['max_pos_pct']:g}%/mã\nĐổi: /caidat 500000000 2 20")
-        s = risk.save_settings(dict(zip(["capital", "max_risk_pct", "max_pos_pct"], args)))
-        return (f"✅ Đã lưu: vốn {s['capital']:,.0f} ₫ · rủi ro tối đa {s['max_risk_pct']:g}%/lệnh · "
-                f"tỷ trọng tối đa {s['max_pos_pct']:g}%/mã")
+            return (f"Cài đặt: {desc(risk.get_settings())}\n"
+                    "Đổi: /caidat 500000000 2 20 13.5 2 35 30 0.01 10 1.3 1.1 10")
+        s = risk.save_settings(dict(zip(_SETTING_KEYS, args)))
+        return f"✅ Đã lưu: {desc(s)}"
     return "Không hiểu lệnh. Gõ /trogiup để xem hướng dẫn."
 
 

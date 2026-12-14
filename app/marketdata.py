@@ -7,6 +7,7 @@
 - Sparkline: crypto 24h (Binance nến 1 giờ), BTC 24h (nến 15 phút), chỉ số & cổ phiếu Việt Nam
   trong phiên (SSI nến 15 phút); các mã còn lại lấy mẫu giá trực tiếp mỗi chu kỳ.
 - Khối lượng khớp lệnh các phiên gần nhất (SSI nến ngày) để so với trung bình 20 phiên.
+- Giá đóng cửa gốc của chỉ số ngành đầu tuần / tháng / năm (SSI nến ngày) cho heatmap theo kỳ.
 Mỗi phần lỗi độc lập: phần nào lỗi thì giữ dữ liệu cũ của phần đó.
 """
 import json
@@ -19,7 +20,7 @@ from typing import Deque, Dict, List, Optional
 
 from . import econ_events, live, notifier, storage
 from .collectors.http import get_client, now_iso
-from .config import CRYPTO, EXTRA_CRYPTO, VN_INDICES
+from .config import CRYPTO, EXTRA_CRYPTO, VN_INDICES, VN_SECTORS
 from .enrich import translate_vi
 
 _VN_TZ = timezone(timedelta(hours=7))
@@ -29,7 +30,7 @@ _COINS = CRYPTO + EXTRA_CRYPTO
 
 _lock = threading.Lock()
 _data: dict = {"bank": {}, "bank_ts": None, "calendar": [], "caps": {}, "spark": {},
-               "btc": [], "vn_days": [], "errors": {}}
+               "btc": [], "vn_days": [], "sector_base": {}, "errors": {}}
 _samples: Dict[str, Deque[float]] = {}
 _last: Dict[str, float] = {}
 _SAMPLE_LEN = 48  # 48 mẫu × 5 phút = 4 giờ
@@ -276,6 +277,46 @@ def _vn_days(client) -> None:
         _data["vn_days"] = [{"d": d, "v": v} for d, v in sorted(per_day.items())]
 
 
+def _period_starts(today: date) -> Dict[str, date]:
+    """Ngày bắt đầu tuần (thứ 2) / tháng / năm hiện tại theo giờ Việt Nam."""
+    return {"w": today - timedelta(days=today.weekday()), "m": today.replace(day=1),
+            "y": today.replace(month=1, day=1)}
+
+
+def _period_bases(client, symbols: List[str], scale: float = 1.0) -> Dict[str, dict]:
+    """Giá đóng cửa gốc theo tuần/tháng/năm (SSI nến ngày): phiên cuối TRƯỚC ngày đầu kỳ.
+    % kỳ = giá trực tiếp / giá gốc − 1 (tính ở giao diện để cập nhật liên tục trong phiên).
+    scale: quy giá nến về đơn vị giá trực tiếp (cổ phiếu: nến nghìn đồng -> đồng = 1000)."""
+    starts = _period_starts(datetime.now(_VN_TZ).date())
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        futs = {s: pool.submit(_ssi_chart, client, s, "1D", 400) for s in symbols}
+    bases = {}
+    for sym, f in futs.items():
+        try:
+            d = f.result()
+        except Exception:  # noqa: BLE001 — mã lỗi thì giữ gốc cũ
+            continue
+        closes = [(datetime.fromtimestamp(t, _VN_TZ).date(), float(c) * scale)
+                  for t, c in zip(d.get("t", []), d.get("c", [])) if c]
+        per = {}
+        for p, start in starts.items():
+            before = [x for x in closes if x[0] < start]
+            if before:
+                per[p] = {"d": before[-1][0].isoformat(), "c": before[-1][1]}
+        if per:
+            bases[sym] = per
+    if symbols and not bases:
+        raise RuntimeError("SSI: không lấy được lịch sử giá")
+    return bases
+
+
+def _sector_hist(client) -> None:
+    """Gốc tuần/tháng/năm cho heatmap chỉ số ngành HOSE."""
+    bases = _period_bases(client, [code for code, _ in VN_SECTORS])
+    with _lock:
+        _data["sector_base"].update(bases)
+
+
 def _intraday(client, symbol: str) -> List[float]:
     """Giá đóng nến 15 phút của phiên gần nhất."""
     d = _ssi_chart(client, symbol, "15", 5)
@@ -330,6 +371,7 @@ _PARTS = [  # (tên, hàm, chu kỳ trong phiên VN (giây), chu kỳ ngoài phi
     ("caps", _caps, 600, 600),
     ("crypto_sparks", _crypto_sparks, 300, 300),
     ("vn_days", _vn_days, 1800, 3600),
+    ("sector_hist", _sector_hist, 3600, 3600),
     ("vn_sparks", _vn_sparks, 300, 3600),
 ]
 
@@ -349,6 +391,13 @@ def refresh() -> None:
     _sample()
     with _lock:
         _data["errors"] = errors
+
+
+def refresh_calendar() -> None:
+    """Ép lấy lại lịch sự kiện ngay (dùng cho lịch tuần tới tối Chủ nhật)."""
+    with get_client() as client:
+        _calendar(client)
+    _last["calendar"] = time.time()
 
 
 def snapshot() -> dict:

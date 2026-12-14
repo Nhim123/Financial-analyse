@@ -60,8 +60,27 @@ def _init(conn: sqlite3.Connection) -> None:
             entry REAL, stop REAL, target REAL, qty REAL, note TEXT,
             status TEXT DEFAULT 'open', close_price REAL, closed_at TEXT,
             risk_entry INTEGER, risk_now INTEGER, level_now TEXT, eval_json TEXT,
-            alerts TEXT DEFAULT '[]', alert_score INTEGER
+            alerts TEXT DEFAULT '[]', alert_score INTEGER, leverage REAL, margin_json TEXT
         );
+        -- Quản lý quỹ / danh mục (nhập tay, không kết nối sàn).
+        CREATE TABLE IF NOT EXISTS pf_funds (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT, ccy TEXT, broker TEXT, bench TEXT, note TEXT, created_at TEXT
+        );
+        CREATE TABLE IF NOT EXISTS pf_tx (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            fund_id INTEGER, day TEXT, created_at TEXT, type TEXT,
+            key TEXT, symbol TEXT, name TEXT, cls TEXT, unit TEXT, accy TEXT, mult REAL,
+            qty REAL, price REAL, gross REAL, fee REAL, amount REAL, units REAL, note TEXT
+        );
+        CREATE TABLE IF NOT EXISTS pf_prices (
+            symbol TEXT PRIMARY KEY, price REAL, updated_at TEXT
+        );
+        CREATE TABLE IF NOT EXISTS pf_nav (
+            fund_id INTEGER, day TEXT, nav REAL, cash REAL, invested REAL, units REAL, bench REAL,
+            PRIMARY KEY (fund_id, day)
+        );
+        CREATE INDEX IF NOT EXISTS idx_pf_tx_fund ON pf_tx(fund_id, day, id);
         CREATE INDEX IF NOT EXISTS idx_trades_status ON trades(status, created_at);
         CREATE INDEX IF NOT EXISTS idx_readings_key ON readings(key, ts);
         CREATE INDEX IF NOT EXISTS idx_verif_key ON verifications(key, ts);
@@ -69,10 +88,11 @@ def _init(conn: sqlite3.Connection) -> None:
         """
     )
     # Bổ sung cột cho database tạo từ phiên bản cũ.
-    for table, col in (("readings", "day_chg"), ("verifications", "day_chg_pct")):
+    for table, col, typ in (("readings", "day_chg", "REAL"), ("verifications", "day_chg_pct", "REAL"),
+                            ("trades", "leverage", "REAL"), ("trades", "margin_json", "TEXT")):
         cols = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
         if col not in cols:
-            conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} REAL")
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
     conn.commit()
 
 
