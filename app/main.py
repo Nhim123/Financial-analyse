@@ -3,6 +3,7 @@ import asyncio
 import gzip
 import json
 import os
+from typing import Optional
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 
@@ -13,10 +14,10 @@ from fastapi.templating import Jinja2Templates
 from starlette.requests import Request
 
 from . import (homepage, live, marketdata, news_service, notifier, recap, risk, storage, telegram_bot,
-               margin_rates, portfolio, trades, us_market, week_ahead)
+               margin_rates, portfolio, trades, us_market, vn_history, week_ahead)
 from .config import (COLLECT_INTERVAL_SECONDS, LIVE_INTERVAL_SECONDS, MARKET_INTERVAL_SECONDS,
                      NEWS_SOURCES, SOURCES, TELEGRAM_BATCH_MINUTES, TELEGRAM_DIGEST_HOURS, TELEGRAM_ENABLED,
-                     TELEGRAM_RECAP_HOUR, VN_LIVE_INTERVAL_SECONDS)
+                     TELEGRAM_RECAP_HOUR, VN_LIVE_INTERVAL_SECONDS, VN_SECTORS)
 from .pipeline import last_summary, run_pipeline
 
 templates = Jinja2Templates(directory=os.path.join(os.path.dirname(__file__), "templates"))
@@ -104,7 +105,8 @@ def home(request: Request):
     results = storage.get_run(run_id) if run_id else []
     news = news_service.for_run(run_id)
     vm = homepage.build(results, news, news_service.market_tone(news), live.quotes(),
-                        live.groups(), marketdata.snapshot(), trades.recent_alerts())
+                        live.groups(), marketdata.snapshot(), trades.recent_alerts(),
+                        period=_vn_period(request))
     last_run = None
     if results:
         last_run = (datetime.fromisoformat(max(r["ts"] for r in results))
@@ -144,6 +146,51 @@ def us_market_data(request: Request):
         return Response(gzip.compress(body, 6), media_type="application/json",
                         headers={"Content-Encoding": "gzip", "Vary": "Accept-Encoding"})
     return Response(body, media_type="application/json")
+
+
+def _vn_period(request: Request) -> str:
+    """Kỳ xem màn Cổ phiếu Việt Nam (cookie vnp do giao diện ghi): d / w / m / y."""
+    p = request.cookies.get("vnp", "d")
+    return p if p in ("d", "w", "m", "y") else "d"
+
+
+@app.get("/api/vn-sectors")
+def vn_sectors_data():
+    """Cổ phiếu thành viên từng chỉ số ngành HOSE (giá nghìn đồng, % phiên, giá trị khớp lệnh) cho
+    heatmap cổ phiếu theo ngành ở tab Cổ phiếu Việt Nam. Theo kỳ: b = gốc tuần/tháng/năm (đóng cửa
+    điều chỉnh, nghìn đồng), pv = giá trị khớp lệnh cả kỳ; avg = thanh khoản TB một mã HOSE theo kỳ."""
+    q, members = live.quotes(), live.sector_members()
+    day = live.vn_data_day()
+    hist = {p: vn_history.period(p, day) for p in vn_history.PERIODS}
+
+    def pval(sym: str, p: str) -> Optional[float]:
+        x, h = q.get(f"VN:{sym}", {}), (hist[p] or {}).get("stocks", {}).get(sym, {}) if p != "d" else {}
+        v = (x.get("val") or 0) + h.get("val", 0)
+        return v or None
+
+    # Thanh khoản trung bình một mã HOSE theo kỳ (giá trị khớp lệnh, chỉ tính mã có giao dịch):
+    # heatmap cổ phiếu theo ngành chỉ hiện mã từ mức này trở lên.
+    hose = live.groups().get("HOSE", [])
+    avg = {}
+    for p in ("d",) + vn_history.PERIODS:
+        vals = [v for v in (pval(s, p) for s in hose) if v]
+        avg[p] = sum(vals) / len(vals) if vals else None
+    out = {}
+    bdays = {p: h["base_day"] for p, h in hist.items() if h and h.get("base_day")}
+    for code, _ in VN_SECTORS:
+        rows = []
+        for sym in members.get(code, []):
+            x = q.get(f"VN:{sym}")
+            if x:
+                rows.append({"sym": sym, "name": x.get("name", sym), "price": x["price"] / 1000,
+                             "chg": x.get("chg"), "val": x.get("val"), "vol": x.get("vol"),
+                             "b": {p: hist[p]["stocks"][sym]["b"] for p in vn_history.PERIODS
+                                   if hist[p] and sym in hist[p]["stocks"]},
+                             "pv": {p: pval(sym, p) for p in vn_history.PERIODS}})
+        out[code] = rows
+    return {"members": out, "names": dict(VN_SECTORS), "prev": live.prev_session_day(),
+            "day": live.vn_data_day(), "bdays": bdays,
+            "avg": avg}
 
 
 @app.get("/stream")

@@ -237,6 +237,24 @@
   .chk:last-child { border-bottom:0; }
   .chk b { color:var(--ink); font-weight:600; }
   .chk .ic { flex:0 0 18px; font-size:13px; }
+  .pnlbox { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:10px; }
+  .pnlt { border-radius:12px; padding:12px 14px; border:1px solid var(--line2); }
+  .pnlt.l { background:#fdeaef; border-color:#f3c9d1; } .pnlt.g { background:#e6f4ec; border-color:#bfe0cc; }
+  .pnlt .k { font:500 12px/1.3 'IBM Plex Sans'; color:var(--mut); }
+  .pnlt .v { font:700 22px/1.2 'IBM Plex Mono'; margin-top:6px; }
+  .pnlt.l .v { color:#c0303a; } .pnlt.g .v { color:#1f7a5a; }
+  .pnlt .s { font:400 11.5px/1.45 'IBM Plex Sans'; color:var(--mut); margin-top:4px; }
+  .pnlbar { display:flex; height:8px; border-radius:5px; overflow:hidden; margin-top:10px; background:var(--line); }
+  .pnlbar i { display:block; } .pnlbar .l { background:#c0303a; } .pnlbar .g { background:#1f7a5a; }
+  .pnltbl { width:100%; border-collapse:collapse; margin-top:10px; font:400 12px/1.4 'IBM Plex Sans'; }
+  .pnltbl th, .pnltbl td { padding:6px 8px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
+  .pnltbl th { font-weight:500; color:var(--mut); font-size:11px; } .pnltbl td:first-child, .pnltbl th:first-child { text-align:left; }
+  .pnltbl td { font-family:'IBM Plex Mono'; } .pnltbl td:first-child { font-family:'IBM Plex Sans'; }
+  .pnltbl tr.net td { font-weight:700; }
+  .pnlwrap { overflow-x:auto; }
+  .pnlopt { display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; margin-top:10px; font:400 12px/1.4 'IBM Plex Sans'; color:var(--mut); }
+  .pnlopt input { width:56px; padding:4px 6px; border:1px solid var(--line2); border-radius:7px; font:500 12px 'IBM Plex Mono'; background:var(--bg4); color:var(--ink); }
+  @media (max-width:560px) { .pnlbox { grid-template-columns:1fr; } .pnlt .v { font-size:19px; } }
   .mstats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-top:10px; }
   .mstats > div { background:var(--bg4); border:1px solid var(--line2); border-radius:10px; padding:9px 10px; }
   .mstats .k { font:400 10px/1 'IBM Plex Sans'; color:var(--mut); } .mstats .v { font:600 13.5px/1.2 'IBM Plex Mono'; color:var(--ink); margin-top:5px; }
@@ -330,6 +348,9 @@
   .htile .js-p { font:600 12px/1 'IBM Plex Mono'; color:inherit !important; }
   .heathead { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
   .hseg { padding:2px; border-radius:9px; }
+  .vnperiod { margin-left:auto; }
+  .vnpseg button { padding:7px 16px; font-size:12.5px; }
+  @media (max-width:820px) { .vnperiod { margin-left:0; order:3; flex:1 1 100%; } .vnpseg { display:flex; width:100%; } .vnpseg button { flex:1; } }
   .hseg button { flex:0 0 auto; padding:5px 9px; font-size:11px; border-radius:7px; }
   .heatbase { margin-top:6px; }
 
@@ -450,18 +471,31 @@
   .board { padding:16px 18px; display:flex; flex-direction:column; }
   .link { font:500 11px/1 'IBM Plex Sans'; color:var(--accent); cursor:pointer; background:none; border:0; padding:0; }
   .link:hover { color:#a5111d; }
-  .bgrid { display:grid; grid-template-columns:62px minmax(0,1fr) 60px 92px 74px 84px; gap:10px; align-items:center; }
+  .bgrid { display:grid; grid-template-columns:58px minmax(0,1fr) 52px 72px 64px 60px 60px 60px 64px; gap:9px; align-items:center; }
   .bhead { margin-top:14px; padding-bottom:9px; border-bottom:1px solid var(--line2); font:600 10px/1 'IBM Plex Sans';
            letter-spacing:.05em; text-transform:uppercase; color:var(--faint); }
-  .brow { padding:9px 0; border-bottom:1px solid var(--line); flex:1; }
+  .brow { padding:9px 0; border-bottom:1px solid var(--line); flex:none; }
+  /* Danh sách cao bằng cột phải (độ rộng, thanh khoản, heatmap…), dư thì cuộn trong khung. */
+  .bwrap { position:relative; flex:1; min-height:360px; }
+  .blist { position:absolute; inset:0; overflow-y:auto; overscroll-behavior:contain; padding-right:6px; scrollbar-width:thin; }
+  .bh { cursor:pointer; user-select:none; }
+  .bh:hover, .bh.on { color:var(--accent); }
+  .bh i { font-style:normal; margin-left:2px; }
   .brow:last-child { border-bottom:0; }
   .brow .sym { font:600 13px/1 'IBM Plex Mono'; color:var(--ink); }
   .brow .nm { font:400 11px/1.2 'IBM Plex Sans'; color:var(--mut); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .brow .js-v { font:500 13px/1 'IBM Plex Mono'; color:var(--ink); text-align:right; }
   .brow .js-p { font:600 12px/1 'IBM Plex Mono'; text-align:right; }
   .brow .kl { font:400 12px/1 'IBM Plex Mono'; color:var(--mut); text-align:right; }
+  .brow .fn { font:500 12px/1 'IBM Plex Mono'; text-align:right; }
+  .brow .fn.room { color:var(--mut); font-weight:400; }
   .r { text-align:right; }
   .vnright { display:flex; flex-direction:column; gap:14px; min-width:0; }
+  .js-heat[data-key^="SEC:"] { cursor:pointer; }
+  .js-heat.sel { outline:2px solid var(--ink); outline-offset:-2px; }
+  .vnsecseg { margin-top:10px; flex-wrap:wrap; }
+  .vnsecsum { padding:12px 0 2px; grid-template-columns:repeat(4,minmax(0,1fr)); }
+  @media (max-width:1100px) { .vnsecsum { grid-template-columns:repeat(2,minmax(0,1fr)); } }
   .box { padding:15px 18px; }
   .bar3 { display:flex; height:10px; border-radius:5px; overflow:hidden; margin-top:13px; background:var(--bg3); }
   .cnt3 { display:flex; justify-content:space-between; margin-top:10px; font:600 12px/1 'IBM Plex Mono'; }
@@ -475,6 +509,44 @@
   .split .k { font:400 10px/1 'IBM Plex Sans'; color:var(--mut); }
   .split .v { font:600 12px/1 'IBM Plex Mono'; color:var(--ink); margin-top:4px; }
   .kv2 { display:flex; justify-content:space-between; margin-top:10px; }
+  .fnsum { display:grid; grid-template-columns:repeat(3,auto) minmax(180px,1fr); gap:14px 28px; align-items:center; margin:12px 0 14px; }
+  .fnsum .k { font:400 11px/1 'IBM Plex Sans'; color:var(--mut); }
+  .fnsum .v { font:600 17px/1 'IBM Plex Mono'; margin-top:6px; }
+  .fngrid { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  .rpgrid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.15fr); gap:22px; margin-top:12px; }
+  .mrgrid { display:grid; grid-template-columns:minmax(220px,.8fr) minmax(0,1.2fr) minmax(0,1fr); gap:24px; margin-top:12px; align-items:start; }
+  .mrgrid > * { min-width:0; }
+  .mrmain { text-align:center; }
+  .mrgauge { width:100%; max-width:230px; display:block; margin:0 auto; }
+  .mrnum { font-size:38px; font-weight:700; line-height:1; margin-top:-8px; }
+  .mrband { font:700 15px/1.2 'IBM Plex Sans'; margin-top:4px; }
+  .mrdelta { font-size:11.5px; margin-top:6px; color:var(--mut); }
+  .mrsum { font:400 12px/1.5 'IBM Plex Sans'; color:var(--ink2); margin-top:10px; text-align:left; }
+  .mrc { padding:6px 0 8px; border-bottom:1px solid var(--line); }
+  .mrc:last-child { border-bottom:0; }
+  .mrct { display:flex; justify-content:space-between; align-items:baseline; font:600 12px/1.3 'IBM Plex Sans'; color:var(--ink); }
+  .mrct i { font-style:normal; font-weight:400; font-size:10.5px; } .mrct b { font-size:13px; }
+  .mrbar { position:relative; height:6px; background:var(--bg3); border-radius:3px; margin:5px 0 4px; }
+  .mrbar i { display:block; height:100%; border-radius:3px; }
+  .mrbar em { position:absolute; left:50%; top:-2px; bottom:-2px; width:1px; background:var(--faint); }
+  .mrc .faint { font-size:11px; }
+  .mrbars { display:flex; align-items:flex-end; gap:3px; height:150px; padding-top:16px; }
+  .mrbars > div { flex:1; min-width:0; height:100%; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; position:relative; }
+  .mrbars i { display:block; width:100%; max-width:34px; border-radius:3px 3px 0 0; opacity:.55; }
+  .mrbars b { font-size:9.5px; color:var(--mut); font-weight:500; margin-bottom:2px; }
+  .mrbars span { font:400 9.5px/1 'IBM Plex Sans'; color:var(--faint); margin-top:4px; white-space:nowrap; }
+  .mrbars .cur i { opacity:1; } .mrbars .cur b, .mrbars .cur span { color:var(--ink); font-weight:700; }
+  .mrleg { display:flex; flex-wrap:wrap; gap:4px 10px; margin-top:10px; font:400 10.5px 'IBM Plex Sans'; color:var(--mut); }
+  .mrleg i { display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
+  @media (max-width:1100px) { .mrgrid { grid-template-columns:minmax(200px,.8fr) minmax(0,1.2fr); } .mrhist { grid-column:1/-1; } }
+  @media (max-width:820px) { .mrgrid { grid-template-columns:1fr; } .mrbars { gap:2px; } .mrbars b { font-size:8.5px; }
+    .mrbars span { font-size:8.5px; } .mrbars.many > div:nth-child(even) span, .mrbars.many > div:nth-child(even) b { visibility:hidden; } }
+  .fntab { margin-top:6px; }
+  .fnr { display:grid; grid-template-columns:1.5fr .8fr .8fr .8fr 1fr; gap:8px; padding:6px 2px; border-bottom:1px solid var(--line2); font-size:12.5px; align-items:center; }
+  .fnr .r { text-align:right; }
+  .fnr .js-p { font-size:11px; margin-left:4px; }
+  .fnh { font:500 11px/1 'IBM Plex Sans'; color:var(--mut); }
+  @media (max-width:820px) { .fngrid { grid-template-columns:1fr; } .fnsum { grid-template-columns:repeat(3,1fr); } .fnbar { grid-column:1/-1; } }
   .kv2 .k, .fnet .k { font:400 11px/1 'IBM Plex Sans'; color:var(--mut); }
   .kv2 .v { font:600 14px/1 'IBM Plex Mono'; margin-top:4px; }
   .fnet { display:flex; justify-content:space-between; align-items:center; margin-top:11px; padding-top:10px; border-top:1px solid var(--line2); }
@@ -585,6 +657,7 @@
   @media (max-width:1100px) {
     .cards6 { grid-template-columns:repeat(3,minmax(0,1fr)); }
     .vngrid, .cmgrid { grid-template-columns:minmax(0,1fr); }
+    .bwrap { flex:none; height:440px; }
     .fxgrid, .ngrid { grid-template-columns:repeat(2,minmax(0,1fr)); }
     .weekgrid { grid-template-columns:repeat(5,minmax(170px,1fr)); overflow-x:auto; padding-bottom:4px; }
     .search input { width:110px; }
@@ -605,8 +678,9 @@
     .tonecard .efftable { grid-template-columns:minmax(0,1fr); }
     .movcol { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
     .movcol .seg { grid-column:1 / -1; }
-    .bgrid { grid-template-columns:54px minmax(0,1fr) 80px 66px; }
-    .bgrid .bspk, .bgrid .kl { display:none; }
+    .bgrid { grid-template-columns:38px minmax(0,1fr) 54px 46px 46px 48px; gap:5px; }
+    .brow .fn { font-size:11px; }
+    .bgrid .bspk, .bgrid .kl, .bgrid .nm { display:none; }
     .srcstrip { padding:4px 12px 16px; }
   }
   @media (max-width:560px) {
@@ -719,10 +793,10 @@
 {%- endmacro %}
 {# Heatmap chỉ số ngành HOSE theo kỳ Ngày/Tuần/Tháng/Năm. data-b{w,m,y} = đóng cửa gốc của kỳ,
    data-d{w,m,y} = ngày của giá gốc; JS tính % kỳ từ giá trực tiếp (data-px) và tô màu lại. #}
-{% macro heatmap(sectors, cls='', style='') -%}
+{% macro heatmap(sectors, cls='', style='', seg=True) -%}
 <section class="card heatcard"{% if style %} style="{{ style }}"{% endif %}>
   <div class="heathead"><span class="ct sm">Heatmap ngành</span>
-    <div class="seg hseg" role="tablist" aria-label="Kỳ thống kê">{% for p, lb in [('d', 'Ngày'), ('w', 'Tuần'), ('m', 'Tháng'), ('y', 'Năm')] %}<button data-hp="{{ p }}" onclick="setHeatPeriod('{{ p }}')">{{ lb }}</button>{% endfor %}</div>
+    {% if seg %}<div class="seg hseg" role="tablist" aria-label="Kỳ thống kê">{% for p, lb in [('d', 'Ngày'), ('w', 'Tuần'), ('m', 'Tháng'), ('y', 'Năm')] %}<button data-hp="{{ p }}" onclick="setHeatPeriod('{{ p }}')">{{ lb }}</button>{% endfor %}</div>{% endif %}
   </div>
   <div class="faint heatbase js-heatbase">Chỉ số ngành HOSE · so với giá tham chiếu</div>
   <div class="heatgrid {{ cls }}">
@@ -994,40 +1068,44 @@
   <main class="pane" data-pane="co-phieu">
     <div class="head">
       <div><h1>Cổ phiếu Việt Nam</h1><div class="sub">Sàn HOSE · <span class="js-today"></span></div></div>
+      <div class="vnperiod">
+        <div class="seg hseg vnpseg" role="tablist" aria-label="Kỳ thống kê màn Cổ phiếu">{% for p, lb in [('d', 'Ngày'), ('w', 'Tuần'), ('m', 'Tháng'), ('y', 'Năm')] %}<button data-hp="{{ p }}" onclick="setHeatPeriod('{{ p }}')">{{ lb }}</button>{% endfor %}</div>
+      </div>
       <div class="chips" data-refresh="chips1">
+        {% if vm.vp_note %}<span class="chip wh" title="Số liệu cả màn: các phiên đã đóng cửa trong kỳ (VNDirect) + phiên hiện tại (SSI)">{{ vm.vp_note }}</span>{% elif vm.vp_wait %}<span class="chip wh">Đang tải lịch sử giao dịch… tạm hiện số liệu phiên</span>{% endif %}
         <span class="chip wh mono" title="Số mã tăng / đứng giá / giảm trên HOSE"><span class="up">{{ vm.breadth.up }} ↑</span><span style="color:var(--flat)">{{ vm.breadth.flat }} —</span><span class="dn">{{ vm.breadth.down }} ↓</span></span>
-        <span class="chip {{ 'ok' if vm.vn_open else 'off' }}"><span class="dot"></span>{{ 'Đang giao dịch' if vm.vn_open else 'Ngoài giờ giao dịch' }}</span>
+        <span class="chip {{ 'ok' if vm.vn_open else 'off' }}"{% if vm.vn_prev %} title="SSI đã xoá số liệu để chuẩn bị phiên mới — đang hiển thị kết quả phiên {{ vm.vn_session }}"{% endif %}><span class="dot"></span>{{ 'Đang giao dịch' if vm.vn_open else 'Ngoài giờ giao dịch' }}{% if vm.vn_session %} · kết quả phiên {{ vm.vn_session }}{% endif %}</span>
       </div>
     </div>
     <div class="vngrid">
       <section class="card board" data-refresh="board">
-        <div class="cardhead"><span class="ct">Bảng giá cổ phiếu · HOSE</span><button class="link" onclick="openMovers('desc', 'HOSE')">Xem tất cả →</button></div>
-        <div class="faint" style="margin-top:6px">{{ vm.board|length }} mã có giá trị khớp lệnh lớn nhất phiên · giá nghìn đồng</div>
-        <div class="bgrid bhead"><span>Mã</span><span>Tên</span><span class="bspk"></span><span class="r">Giá</span><span class="r">+/-</span><span class="r kl">KL</span></div>
-        <div style="display:flex;flex-direction:column;flex:1">
+        <div class="cardhead"><span class="ct">Bảng giá cổ phiếu · VN30</span></div>
+        <div class="faint" style="margin-top:6px">{{ vm.board|length }} mã rổ VN30 · giá nghìn đồng · NN mua / NN bán: tỷ đồng · Room: CP nước ngoài còn được mua · bấm tiêu đề cột để sắp xếp{% if vm.vp_note %} · <b>+/-, KL, NN mua/bán: {{ vm.vp_note }}</b>{% endif %}{% if vm.vn_session %} · <b>kết quả phiên {{ vm.vn_session }}</b>{% endif %}</div>
+        <div class="bgrid bhead"><span>Mã</span><span class="nm">Tên</span><span class="bspk"></span><span class="r bh" data-k="px" role="button" tabindex="0" title="Sắp xếp theo giá (bấm lần nữa để đảo chiều)">Giá<i></i></span><span class="r bh" data-k="chg" role="button" tabindex="0" title="Sắp xếp theo % tăng / giảm (bấm lần nữa để đảo chiều)">+/-<i></i></span><span class="r kl bh" data-k="vol" role="button" tabindex="0" title="Sắp xếp theo khối lượng khớp lệnh (bấm lần nữa để đảo chiều)">KL<i></i></span><span class="r bh" data-k="fb" role="button" tabindex="0" title="Giá trị khối ngoại mua (tỷ đồng) — bấm để sắp xếp">NN mua<i></i></span><span class="r bh" data-k="fs" role="button" tabindex="0" title="Giá trị khối ngoại bán (tỷ đồng) — bấm để sắp xếp">NN bán<i></i></span><span class="r bh" data-k="room" role="button" tabindex="0" title="Room ngoại: số cổ phiếu nhà đầu tư nước ngoài còn được mua — bấm để sắp xếp">Room<i></i></span></div>
+        <div class="bwrap"><div class="blist" id="blist">
           {% for m in vm.board %}
-          <div class="bgrid brow" data-key="{{ m.key }}">
+          <div class="bgrid brow" data-key="{{ m.key }}" data-sym="{{ m.sym }}" data-val="{{ m.val or 0 }}" data-vol="{{ m.vol or 0 }}"{% if m.base %} data-base="{{ m.base }}"{% endif %} data-fb="{{ m.fb if m.fb is not none else '' }}" data-fs="{{ m.fs if m.fs is not none else '' }}" data-room="{{ m.room if m.room is not none else '' }}" data-chg="{{ m.chg if m.chg is not none else '' }}">
             <span class="sym">{{ m.sym }}</span><span class="nm" title="{{ m.name }}">{{ m.name }}</span>
             {{ spark(m.spark, m.chg, 52, 20, 'bspk') }}
-            {{ val(m.value, 2, 0.001) }}{{ pct(m.chg) }}<span class="kl">{{ m.vol_str }}</span>
+            {{ val(m.value, 2, 0.001) }}{{ pct(m.chg) }}<span class="kl">{{ m.vol_str }}</span><span class="fn up" title="{{ m.fn_tip }}">{{ m.fb_str }}</span><span class="fn dn" title="{{ m.fn_tip }}">{{ m.fs_str }}</span><span class="fn room{% if m.room is not none and m.room <= 0 %} dn{% endif %}" title="{{ m.fn_tip }}">{{ m.room_str }}</span>
           </div>
-          {% else %}<div class="empty">Đang tải bảng giá HOSE…</div>
+          {% else %}<div class="empty">Đang tải bảng giá VN30…</div>
           {% endfor %}
-        </div>
+        </div></div>
       </section>
       <div class="vnright" data-refresh="vnright">
         <section class="card box">
-          <span class="ct sm">Độ rộng thị trường</span>
+          <span class="ct sm">Độ rộng thị trường</span>{% if vm.breadth.note %} <span class="faint">· {{ vm.breadth.note }}</span>{% endif %}
           <div class="bar3"><div style="width:{{ vm.breadth.upPct }};background:var(--up)"></div><div style="width:{{ vm.breadth.flatPct }};background:#c9b23a"></div><div style="width:{{ vm.breadth.downPct }};background:var(--dn)"></div></div>
           <div class="cnt3"><span class="up">{{ vm.breadth.up }} tăng</span><span style="color:var(--flat)">{{ vm.breadth.flat }} đứng</span><span class="dn">{{ vm.breadth.down }} giảm</span></div>
         </section>
         <section class="card box">
-          <div class="cardhead" style="align-items:baseline"><span class="ct sm">Thanh khoản phiên</span>
+          <div class="cardhead" style="align-items:baseline"><span class="ct sm">{{ vm.liquidity.title }}</span>
             {% if vm.liquidity.delta %}<span class="mono {{ 'up' if vm.liquidity.delta_up else 'dn' }}" style="font-size:11px;font-weight:600">{{ vm.liquidity.delta }}</span>{% endif %}</div>
           <div class="liqtop">
             <div><div class="liqv">{{ vm.liquidity.total }}</div>
-              <div class="faint" style="margin-top:5px">{{ vm.liquidity.vol }} · TB{{ vm.liquidity.n_avg }}: {{ vm.liquidity.avg }}</div></div>
-            <div class="bars" title="Khối lượng khớp lệnh các phiên gần nhất (cột cuối = phiên hiện tại)">{% for h in vm.liquidity.bars %}<i style="height:{{ [h, 4]|max }}%"></i>{% endfor %}</div>
+              <div class="faint" style="margin-top:5px">{{ vm.liquidity.sub }}</div></div>
+            <div class="bars" title="{{ vm.liquidity.bars_tip }}">{% for h in vm.liquidity.bars %}<i style="height:{{ [h, 4]|max }}%"></i>{% endfor %}</div>
           </div>
           <div class="split">{% for s in vm.liquidity.split %}<div><div class="k">{{ s.name }} · {{ s.pct }}</div><div class="v">{{ s.val }}</div></div>{% endfor %}</div>
         </section>
@@ -1036,11 +1114,79 @@
           <div class="bar3"><div style="width:{{ vm.flow.buyPct }};background:var(--up)"></div><div style="width:{{ vm.flow.sellPct }};background:var(--dn)"></div></div>
           <div class="kv2"><div><div class="k">Mua chủ động</div><div class="v up">{{ vm.flow.buy }}</div></div>
             <div style="text-align:right"><div class="k">Bán chủ động</div><div class="v dn">{{ vm.flow.sell }}</div></div></div>
-          <div class="fnet"><span class="k">Khối ngoại ròng (HOSE)</span><span class="v {{ 'up' if vm.flow.fnet_up else 'dn' }}">{{ vm.flow.fnet }}</span></div>
+          {% if vm.flow.note %}<div class="faint" style="margin-top:8px">{{ vm.flow.note }}</div>{% endif %}
+          <div class="fnet"><span class="k">{{ vm.flow.fnet_label }}</span><span class="v {{ 'up' if vm.flow.fnet_up else 'dn' }}">{{ vm.flow.fnet }}</span></div>
         </section>
-        {{ heatmap(vm.sectors, 'c3', 'flex:1') }}
+        {{ heatmap(vm.sectors, 'c3', 'flex:1', False) }}
       </div>
     </div>
+    <section class="card box mrcard" data-refresh="mrisk" id="s-mrisk">
+      {% set R = vm.mrisk %}
+      <div class="cardhead" style="align-items:baseline"><span class="ct sm">Khẩu vị rủi ro thị trường</span>
+        <span class="faint">HOSE{% if vm.vp_note %} · <b>{{ vm.vp_note }}</b>{% elif vm.vn_session %} · phiên {{ vm.vn_session }}{% endif %} · thang 0 (né rủi ro) – 100 (hưng phấn), tổng hợp 6 chỉ báo</span></div>
+      {% if R %}
+      <div class="mrgrid">
+        <div class="mrmain">
+          <svg class="mrgauge" viewBox="0 0 200 112" role="img" aria-label="Khẩu vị rủi ro {{ R.score|round|int }} trên 100: {{ R.band }}">
+            {% for a in R.gauge.arcs %}<path d="{{ a.d }}" stroke="{{ a.color }}" stroke-width="14" fill="none" opacity="{{ '1' if a.name == R.band else '.28' }}"><title>{{ a.name }}</title></path>{% endfor %}
+            <line x1="100" y1="100" x2="{{ R.gauge.nx }}" y2="{{ R.gauge.ny }}" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="100" cy="100" r="6" fill="var(--ink)"/>
+          </svg>
+          <div class="mrnum mono" style="color:{{ R.color }}">{{ R.score|round|int }}</div>
+          <div class="mrband" style="color:{{ R.color }}">{{ R.band }}</div>
+          {% if R.delta is not none %}<div class="mono mrdelta {{ 'up' if R.delta >= 0.5 else ('dn' if R.delta <= -0.5 else '') }}">{{ '▲' if R.delta >= 0.5 else ('▼' if R.delta <= -0.5 else '＝') }} {{ R.delta|abs|round|int }} điểm so với {{ R.prev_label }}</div>{% endif %}
+          <div class="mrsum">{{ R.summary }}</div>
+        </div>
+        <div class="mrcomps">
+          {% for c in R.comps %}
+          <div class="mrc" title="{{ c.tip }} · trọng số {{ c.w }}%">
+            <div class="mrct"><span>{{ c.name }} <i class="faint">{{ c.w }}%</i></span><b class="mono" style="color:{{ c.color }}">{{ c.score|round|int }}</b></div>
+            <div class="mrbar"><i style="width:{{ [c.score, 2]|max|round }}%;background:{{ c.color }}"></i><em></em></div>
+            <div class="faint">{{ c.detail }}</div>
+          </div>
+          {% endfor %}
+        </div>
+        <div class="mrhist">
+          <div class="ct sm" style="margin-bottom:8px">Các {{ R.lbl }} gần đây</div>
+          <div class="mrbars{{ ' many' if R.hist|length > 12 else '' }}">{% for h in R.hist %}<div class="{{ 'cur' if h.cur else '' }}" title="{{ h.label }}: {{ h.score|round|int }} · {{ h.band }}"><b class="mono">{{ h.score|round|int }}</b><i style="height:{{ [h.score, 3]|max|round }}%;background:{{ h.color }}"></i><span>{{ h.label }}</span></div>{% endfor %}</div>
+          <div class="mrleg">{% for b in R.bands %}<span><i style="background:{{ b.color }}"></i>{{ b.name }}</span>{% endfor %}</div>
+        </div>
+      </div>
+      {% else %}<div class="empty">Đang tải lịch sử giao dịch để tính khẩu vị rủi ro thị trường…</div>{% endif %}
+    </section>
+    <section class="card heatcard" id="vnSecBox">
+      <div class="heathead"><span class="ct sm" id="vnSecTitle">Cổ phiếu trong ngành</span>
+        <span class="faint" id="vnSecNote">bấm ô ở Heatmap ngành hoặc chọn bên dưới · ô to nhỏ theo giá trị khớp lệnh</span></div>
+      <div class="seg useg vnsecseg" role="tablist" aria-label="Nhóm ngành" id="vnSecSeg"></div>
+      <div class="ussum vnsecsum" id="vnSecSum"><div class="faint">Đang tải cổ phiếu theo ngành…</div></div>
+      <div class="ustree" id="vnSecTree"></div>
+    </section>
+    <section class="card box fncard" data-refresh="foreign" id="s-foreign">
+      {% set f = vm.foreign %}
+      <div class="cardhead" style="align-items:baseline"><span class="ct sm">Giao dịch khối ngoại</span>
+        <span class="faint">HOSE{% if vm.vp_note %} · <b>{{ vm.vp_note }}</b>{% elif vm.vn_session %} · kết quả phiên {{ vm.vn_session }}{% endif %} · giá trị tỷ đồng · room = số CP nước ngoài còn được mua</span></div>
+      <div class="fnsum">
+        <div><div class="k">NN mua</div><div class="v up">{{ f.buy }}</div></div>
+        <div><div class="k">NN bán</div><div class="v dn">{{ f.sell }}</div></div>
+        <div><div class="k">Mua / bán ròng</div><div class="v {{ 'up' if f.net_up else 'dn' }}">{{ f.net }}</div></div>
+        <div class="fnbar"><div class="bar3" style="margin-top:0"><div style="width:{{ f.buyPct }};background:var(--up)"></div><div style="width:{{ f.sellPct }};background:var(--dn)"></div></div>
+          <div class="cnt3"><span class="up">Mua {{ f.buyPct }}</span><span class="dn">Bán {{ f.sellPct }}</span></div></div>
+      </div>
+      <div class="fngrid">
+        {% for side in [('top_buy', 'up', '▲', 'Top mua ròng'), ('top_sell', 'dn', '▼', 'Top bán ròng')] %}
+        <div>
+          <div class="movtitle"><span class="{{ side[1] }}" style="font-size:13px">{{ side[2] }}</span>{{ side[3] }}</div>
+          <div class="fntab">
+            <div class="fnr fnh"><span>Mã</span><span class="r">NN mua</span><span class="r">NN bán</span><span class="r">Ròng</span><span class="r">Room</span></div>
+            {% for r in f[side[0]] %}
+            <div class="fnr" title="{{ r.name }}"><span><b>{{ r.sym }}</b> {{ pct(r.chg) }}</span><span class="r mono">{{ r.buy }}</span><span class="r mono">{{ r.sell }}</span>
+              <span class="r mono {{ 'up' if r.net_up else 'dn' }}">{{ r.net }}</span><span class="r mono{% if r.room0 %} dn{% endif %}">{{ r.room }}</span></div>
+            {% else %}<div class="empty">Chưa có số liệu khối ngoại.</div>{% endfor %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
     <section class="card newsstrip" data-refresh="news1">
       <div class="cardhead" style="justify-content:flex-start"><span class="live"><span class="dot pulse"></span><b>TRỰC TIẾP</b></span><span class="ct md">Tin cổ phiếu Việt Nam</span>
         <a class="link" style="margin-left:auto" href="#tin-viet-nam" onclick="openPane('tin-viet-nam'); return false;">Xem thêm tin →</a></div>
@@ -1063,7 +1209,7 @@
         <div class="ustree" id="usSectors"></div>
       </section>
       <section class="card heatcard">
-        <div class="heathead"><span class="ct sm" id="usStocksTitle">Cổ phiếu trong ngành</span><span class="faint">40 mã vốn hoá lớn nhất · ô theo vốn hoá</span></div>
+        <div class="heathead"><span class="ct sm" id="usStocksTitle">Cổ phiếu trong ngành</span><span class="faint" id="usStocksNote">40 mã vốn hoá lớn nhất · ô theo vốn hoá</span></div>
         <div class="ustree" id="usStocks"></div>
       </section>
       <section class="card box full">
@@ -1224,6 +1370,44 @@
           <div class="cardhead"><span class="ct sm">Phân bổ tài sản</span><span class="faint">theo NAV</span></div>
           <div class="pfbar" id="pfBar"></div><div class="pfleg" id="pfLeg"></div>
         </section>
+        <section class="card box" data-refresh="riskset">
+          <div class="cardhead"><span class="ct sm">Cài đặt quản lý vốn</span><span class="faint">lưu trên máy này</span></div>
+          <form class="oform" onsubmit="saveRiskSettings(); return false;">
+            <label class="fl1">Quy mô vốn (₫) <input id="s-cap" inputmode="numeric" data-money="vnd" value="{{ '{:,.0f}'.format(journal.settings.capital).replace(',', '.') if journal.settings.capital else '' }}" placeholder="vd 500.000.000"></label>
+            <div class="ogrid">
+              <label>Rủi ro tối đa / lệnh (%) <input id="s-risk" inputmode="decimal" value="{{ journal.settings.max_risk_pct }}"></label>
+              <label>Tỷ trọng tối đa / mã (%) <input id="s-pos" inputmode="decimal" value="{{ journal.settings.max_pos_pct }}"></label>
+            </div>
+            <div class="faint" style="margin-top:4px">Phí giao dịch (%/chiều) — dùng tính tiền mất / được khi chạm cắt lỗ, chốt lời. Cổ phiếu còn thuế bán 0,1%.</div>
+            <div class="ogrid">
+              <label title="Phí môi giới của công ty chứng khoán, mỗi chiều mua / bán">Cổ phiếu VN (%) <input id="s-feevn" inputmode="decimal" value="{{ journal.settings.fee_vn }}"></label>
+              <label title="Binance Spot / Margin, mỗi chiều">Binance Spot (%) <input id="s-feebn" inputmode="decimal" value="{{ journal.settings.fee_crypto }}"></label>
+              <label title="Binance Futures, phí taker mỗi chiều">Binance Futures (%) <input id="s-feefut" inputmode="decimal" value="{{ journal.settings.fee_fut }}"></label>
+            </div>
+            <div class="faint" style="margin-top:4px">Margin — giá trị <b>mặc định</b> điền sẵn khi nhập lệnh; mỗi lệnh chỉnh riêng được.</div>
+            <div class="ct sm">SSI · cổ phiếu</div>
+            <div class="ogrid">
+              <label title="Tỷ lệ ký quỹ duy trì — thấp hơn mức này bị gọi ký quỹ bổ sung">Tỷ lệ call (%) <input id="s-call" inputmode="decimal" value="{{ journal.settings.call_pct }}"></label>
+              <label title="Thấp hơn mức này SSI bán giải chấp">Tỷ lệ xử lý (%) <input id="s-force" inputmode="decimal" value="{{ journal.settings.force_pct }}"></label>
+              <label>Lãi vay margin (%/năm) <input id="s-rate" inputmode="decimal" value="{{ journal.settings.margin_rate }}"></label>
+              <label>Đòn bẩy tối đa tự đặt (x) <input id="s-lev" inputmode="decimal" value="{{ journal.settings.max_leverage }}"></label>
+            </div>
+            <div class="ct sm">Binance · coin</div>
+            <div class="ogrid">
+              <label title="Funding rate mỗi 8 giờ của Futures (giả định phía bạn trả)">Futures: funding (%/8h) <input id="s-bnfund" inputmode="decimal" value="{{ journal.settings.bn_funding }}"></label>
+              <label>Đòn bẩy tối đa tự đặt (x) <input id="s-bnlev" inputmode="decimal" value="{{ journal.settings.max_lev_crypto }}"></label>
+              <label title="Binance Margin: Margin Level = tổng tài sản / tổng nợ">Margin: Margin Level call <input id="s-bnmlc" inputmode="decimal" value="{{ journal.settings.bn_ml_call }}"></label>
+              <label>Margin: Margin Level thanh lý <input id="s-bnmll" inputmode="decimal" value="{{ journal.settings.bn_ml_liq }}"></label>
+              <label>Margin: lãi vay (%/năm) <input id="s-bnrate" inputmode="decimal" value="{{ journal.settings.bn_margin_rate }}"></label>
+              <label title="Hàng hoá / tuỳ chỉnh — chạm mức này bị thanh lý">Tuỳ chỉnh: ký quỹ duy trì (%) <input id="s-mm" inputmode="decimal" value="{{ journal.settings.lev_mm_pct }}"></label>
+            </div>
+            <div class="ct sm mrhead">Tỷ lệ trực tiếp từ sàn <span class="faint" id="mr-upd"></span></div>
+            <label class="ochk"><input type="checkbox" id="s-auto"{% if journal.settings.auto_rates >= 0.5 %} checked{% endif %}> Tự cập nhật funding Futures và lãi vay Margin theo Binance (ô funding / lãi vay ở trên chỉ dùng khi mất kết nối)</label>
+            <div class="mrwrap" id="mrates"><div class="faint">Đang tải…</div></div>
+            <div class="faint">SSI không công bố tỷ lệ margin trực tuyến — tỷ lệ call / xử lý / lãi vay theo hợp đồng của bạn, nhập tay ở mục SSI. MMR Futures theo bậc giá trị vị thế; Margin Level call / thanh lý là quy tắc cố định của Binance.</div>
+            <div class="obtns"><button type="submit" class="btn">Lưu cài đặt</button><span id="s-msg" class="faint"></span></div>
+          </form>
+        </section>
       </div>
       <div class="pfcol">
         <section class="card" id="pfKpiBox" hidden><div class="pfkpi" id="pfKpi"></div></section>
@@ -1299,38 +1483,7 @@
             <div class="faint" style="margin-top:8px">Cổ phiếu VN: giá theo nghìn đồng (58.2 = 58.200 ₫), khối lượng theo cổ phiếu, chỉ đánh giá lệnh MUA. Vàng SJC: triệu ₫/lượng. Crypto, vàng/dầu thế giới: USD.</div>
           </form>
         </section>
-        <section class="card box" data-refresh="riskset">
-          <div class="cardhead"><span class="ct sm">Cài đặt quản lý vốn</span><span class="faint">lưu trên máy này</span></div>
-          <form class="oform" onsubmit="saveRiskSettings(); return false;">
-            <label class="fl1">Quy mô vốn (₫) <input id="s-cap" inputmode="numeric" data-money="vnd" value="{{ '{:,.0f}'.format(journal.settings.capital).replace(',', '.') if journal.settings.capital else '' }}" placeholder="vd 500.000.000"></label>
-            <div class="ogrid">
-              <label>Rủi ro tối đa / lệnh (%) <input id="s-risk" inputmode="decimal" value="{{ journal.settings.max_risk_pct }}"></label>
-              <label>Tỷ trọng tối đa / mã (%) <input id="s-pos" inputmode="decimal" value="{{ journal.settings.max_pos_pct }}"></label>
-            </div>
-            <div class="faint" style="margin-top:4px">Margin — giá trị <b>mặc định</b> điền sẵn khi nhập lệnh; mỗi lệnh chỉnh riêng được.</div>
-            <div class="ct sm">SSI · cổ phiếu</div>
-            <div class="ogrid">
-              <label title="Tỷ lệ ký quỹ duy trì — thấp hơn mức này bị gọi ký quỹ bổ sung">Tỷ lệ call (%) <input id="s-call" inputmode="decimal" value="{{ journal.settings.call_pct }}"></label>
-              <label title="Thấp hơn mức này SSI bán giải chấp">Tỷ lệ xử lý (%) <input id="s-force" inputmode="decimal" value="{{ journal.settings.force_pct }}"></label>
-              <label>Lãi vay margin (%/năm) <input id="s-rate" inputmode="decimal" value="{{ journal.settings.margin_rate }}"></label>
-              <label>Đòn bẩy tối đa tự đặt (x) <input id="s-lev" inputmode="decimal" value="{{ journal.settings.max_leverage }}"></label>
-            </div>
-            <div class="ct sm">Binance · coin</div>
-            <div class="ogrid">
-              <label title="Funding rate mỗi 8 giờ của Futures (giả định phía bạn trả)">Futures: funding (%/8h) <input id="s-bnfund" inputmode="decimal" value="{{ journal.settings.bn_funding }}"></label>
-              <label>Đòn bẩy tối đa tự đặt (x) <input id="s-bnlev" inputmode="decimal" value="{{ journal.settings.max_lev_crypto }}"></label>
-              <label title="Binance Margin: Margin Level = tổng tài sản / tổng nợ">Margin: Margin Level call <input id="s-bnmlc" inputmode="decimal" value="{{ journal.settings.bn_ml_call }}"></label>
-              <label>Margin: Margin Level thanh lý <input id="s-bnmll" inputmode="decimal" value="{{ journal.settings.bn_ml_liq }}"></label>
-              <label>Margin: lãi vay (%/năm) <input id="s-bnrate" inputmode="decimal" value="{{ journal.settings.bn_margin_rate }}"></label>
-              <label title="Hàng hoá / tuỳ chỉnh — chạm mức này bị thanh lý">Tuỳ chỉnh: ký quỹ duy trì (%) <input id="s-mm" inputmode="decimal" value="{{ journal.settings.lev_mm_pct }}"></label>
-            </div>
-            <div class="ct sm mrhead">Tỷ lệ trực tiếp từ sàn <span class="faint" id="mr-upd"></span></div>
-            <label class="ochk"><input type="checkbox" id="s-auto"{% if journal.settings.auto_rates >= 0.5 %} checked{% endif %}> Tự cập nhật funding Futures và lãi vay Margin theo Binance (ô funding / lãi vay ở trên chỉ dùng khi mất kết nối)</label>
-            <div class="mrwrap" id="mrates"><div class="faint">Đang tải…</div></div>
-            <div class="faint">SSI không công bố tỷ lệ margin trực tuyến — tỷ lệ call / xử lý / lãi vay theo hợp đồng của bạn, nhập tay ở mục SSI. MMR Futures theo bậc giá trị vị thế; Margin Level call / thanh lý là quy tắc cố định của Binance.</div>
-            <div class="obtns"><button type="submit" class="btn">Lưu cài đặt</button><span id="s-msg" class="faint"></span></div>
-          </form>
-        </section>
+        <div class="faint" style="padding:0 4px">Quy mô vốn, giới hạn rủi ro và tỷ lệ margin theo sàn: <a class="link" href="#danh-muc" onclick="openPane('danh-muc'); setTimeout(() => $('s-cap').scrollIntoView({block: 'center'}), 50); return false;">Cài đặt quản lý vốn ở Danh mục →</a></div>
       </div>
       <section class="card box riskres" id="riskres">
         <div class="empty" style="padding:30px 6px">Nhập lệnh và bấm <b>Đánh giá rủi ro</b> — hệ thống chấm điểm 0–100 theo xu hướng thị trường, chính sách tiền tệ (Dovish/Hawkish), tin tức liên quan, sự kiện kinh tế sắp tới, biến động giá, thanh khoản, khối ngoại và kiểm tra quản lý vốn.</div>
@@ -1498,7 +1651,8 @@ function showPane(name) {
   if (PANE_HASH.includes(name)) { try { localStorage.setItem('tab', name); } catch (e) {} }
   if (name === 'my') setTimeout(loadUS, 0);  // tải sau khi script khởi tạo xong
   if (name === 'danh-muc') setTimeout(loadPF, 0);
-  if (name === 'lenh') setTimeout(loadMRates, 0);
+  if (name === 'co-phieu') setTimeout(loadVNSec, 0);
+  if (name === 'lenh' || name === 'danh-muc') setTimeout(loadMRates, 0);
 }
 // push = true: tạo mục lịch sử mới (Quay lại về trang trước); false: thay mục hiện tại (đổi tab).
 function openPane(name, push = true) {
@@ -1573,10 +1727,12 @@ function applyQuotes(quotes, animate) {
         v.textContent = (v.dataset.pre || '') + fmt(q.price * sc, +v.dataset.dec);
         if (animate) flash(v, q.dir);
       });
+      const base = +el.dataset.base;  // bảng giá xem theo kỳ: % = giá trực tiếp / gốc kỳ − 1
+      const chg = base && q.price ? (q.price / base - 1) * 100 : q.chg;
       el.querySelectorAll('.js-p').forEach(p => {
-        p.textContent = pctText(q.chg, p.dataset.fmt);
+        p.textContent = pctText(chg, p.dataset.fmt);
         p.classList.remove('up', 'dn', 'fl', 'eq');
-        p.classList.add(q.chg == null ? 'fl' : (q.chg === 0 ? 'eq' : (q.chg > 0 ? 'up' : 'dn')));
+        p.classList.add(chg == null ? 'fl' : (chg === 0 ? 'eq' : (chg > 0 ? 'up' : 'dn')));
       });
       if (el.classList.contains('js-heat')) {
         el.dataset.px = q.price;
@@ -1610,8 +1766,15 @@ function heatTile(el) {
   }
   heat(el, chg, HEAT_SPAN[heatPeriod]);
 }
+// Các vùng màn Cổ phiếu tính theo kỳ ở server (cookie vnp).
+const VN_PERIOD_SECTIONS = ['chips1', 'board', 'vnright', 'foreign', 'mrisk'];
+function vnpCookie() { const m = document.cookie.match(/(?:^|; )vnp=([dwmy])/); return m ? m[1] : 'd'; }
 function setHeatPeriod(p) {
   heatPeriod = p;
+  if (vnpCookie() !== p) {
+    document.cookie = `vnp=${p}; path=/; max-age=31536000; SameSite=Lax`;
+    setTimeout(() => refreshSections(VN_PERIOD_SECTIONS), 0);  // sau khi trang khởi tạo xong
+  }
   try { localStorage.setItem('heatPeriod', p); } catch (e) {}
   document.querySelectorAll('.hseg button').forEach(b => b.classList.toggle('on', b.dataset.hp === p));
   document.querySelectorAll('.js-heat').forEach(heatTile);
@@ -1621,6 +1784,7 @@ function setHeatPeriod(p) {
     : d ? `${HEAT_LABEL[p]} · so với đóng cửa ${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`
     : `${HEAT_LABEL[p]} · đang tải dữ liệu lịch sử…`;
   document.querySelectorAll('.js-heatbase').forEach(c => { c.textContent = 'Chỉ số ngành HOSE · ' + cap; });
+  try { renderVNSec(); } catch (e) { /* lần gọi đầu lúc tải trang: heatmap cổ phiếu chưa khởi tạo */ }
 }
 setHeatPeriod(heatPeriod);
 
@@ -1631,8 +1795,9 @@ function setLive(ok, ts) {
 }
 let refreshing = false;
 // only: danh sách data-refresh cần thay (bỏ trống = mọi vùng).
+let refreshAgain = null;  // yêu cầu làm mới đến khi đang làm mới (vd đổi kỳ) -> chạy lại ngay sau
 async function refreshSections(only) {
-  if (refreshing) return;
+  if (refreshing) { refreshAgain = refreshAgain === null ? (only || []) : (only && refreshAgain.length ? [...new Set([...refreshAgain, ...only])] : []); return; }
   refreshing = true;
   try {
     const html = await (await fetch('/', {cache: 'no-store'})).text();
@@ -1646,15 +1811,18 @@ async function refreshSections(only) {
     showPane(curPane);
     applyQuotes(allQuotes, false);
     setHeatPeriod(heatPeriod);
+    markVNSec();
+    sortBoard();
   } catch (e) { /* mất mạng tạm thời: lần sau thử lại */ }
   refreshing = false;
+  if (refreshAgain !== null) { const o = refreshAgain; refreshAgain = null; refreshSections(o.length ? o : undefined); }
 }
 setInterval(() => refreshSections(), 120000);
 
 // Bảng giá HOSE, độ rộng, thanh khoản, dòng tiền, top tăng/giảm CK VN: server báo qua /stream (vv đổi)
 // mỗi khi số liệu CK VN đổi — trong giờ khớp lệnh cỡ 5–15 giây/lần. Chỉ làm mới khi đang xem
 // tab có các vùng đó và trang không bị ẩn; tối đa một lần mỗi VN_REFRESH_MIN_MS.
-const VN_SECTIONS = ['chips1', 'board', 'vnright', 'movers'];
+const VN_SECTIONS = ['chips1', 'board', 'vnright', 'movers', 'foreign', 'mrisk'];
 const VN_REFRESH_MIN_MS = 10000;
 let lastVv = null, vnDirty = false, vnRefreshAt = 0;
 function maybeRefreshVn() {
@@ -1895,7 +2063,7 @@ function renderMRates() {
     + (RISK_SET.auto_rates >= 0.5 ? '' : '<div class="faint" style="margin-top:6px">Đang tắt tự cập nhật — đánh giá lệnh dùng giá trị nhập tay.</div>');
 }
 setInterval(() => document.querySelectorAll('.mr-cd[data-next]').forEach(el => { if (el.dataset.next) el.textContent = mrCountdown(+el.dataset.next); }), 1000);
-setInterval(() => { if (curPane === 'lenh' && !document.hidden) loadMRates(); }, 30000);
+setInterval(() => { if (['lenh', 'danh-muc'].includes(curPane) && !document.hidden) loadMRates(); }, 30000);
 function toggleMPanel() { $('o-mpanel').hidden = !(parseFloat(($('o-lev').value || '').replace(',', '.')) > 1); }
 $('o-venue').addEventListener('change', fillVenue);
 $('o-lev').addEventListener('input', toggleMPanel);
@@ -2031,6 +2199,7 @@ function renderRisk(ev, saved) {
         <div class="rsub">Rủi ro thị trường <b class="mono">${ev.market_score}</b> (${esc(ev.market_level)}) · quản lý vốn: <b>${moneyTxt}</b>${ev.margin ? ` · margin: <b>${STATUS_TXT[ev.margin_status]}</b>` : ''}${ev.top_risks.length ? ' · rủi ro chính: ' + ev.top_risks.map(esc).join(', ') : ''}</div>
       </div>
     </div>
+    ${ev.pnl ? `<div class="rsec" id="pnlsec">${pnlHTML(ev)}</div>` : ''}
     <div class="rsec"><div class="ct sm">Yếu tố thị trường (0 = thuận lợi · 50 = trung tính · 100 = rủi ro cao)</div>${fx}</div>
     <div class="rsec"><div class="ct sm">Quản lý vốn</div>
       <div class="mstats">
@@ -2045,6 +2214,62 @@ function renderRisk(ev, saved) {
     <div class="rsec"><div class="ct sm">Tin liên quan</div><div class="rlist">${news}</div></div>
     <div class="rsec"><div class="ct sm">Sự kiện kinh tế 48 giờ tới</div><div class="rlist">${evs}</div></div>
     <div class="faint" style="margin-top:14px">${esc(ev.disclaimer)} Đánh giá lúc ${new Date(ev.ts).toLocaleTimeString('vi-VN', {hour12: false, timeZone: VN_TZ})}.</div>`;
+}
+// ===== Kịch bản tiền: chạm cắt lỗ mất bao nhiêu, chạm chốt lời được bao nhiêu (sau phí, thuế, lãi vay) =====
+let PNL_EV = null;
+function pnlHTML(ev, days) {
+  PNL_EV = ev;
+  const p = ev.pnl, d = ev.dec, f = v => v == null ? '—' : fmt(v, d);
+  const cost = p.cost_day || 0;
+  if (days == null) days = p.days_default;
+  const vnd = (v, sign) => v == null ? '—' : (sign && v > 0 ? '+' : (v < 0 ? '−' : '')) + Math.abs(Math.round(v)).toLocaleString('vi-VN') + ' ₫';
+  const pct = (v, base) => base ? (v / base * 100) : null;
+  const rows = p.rows.map(r => ({...r, interest: cost * days, net: r.net - cost * days}));
+  const stop = rows.find(r => r.key === 'stop'), tgt = rows.find(r => r.key === 'target');
+  const tile = (r, cls) => {
+    if (!r) return `<div class="pnlt"><div class="k">${cls === 'l' ? 'Chạm cắt lỗ' : 'Chạm chốt lời'}</div><div class="v faint">—</div><div class="s">Chưa đặt ${cls === 'l' ? 'cắt lỗ' : 'chốt lời'}</div></div>`;
+    const word = r.net < 0 ? 'mất' : 'được';
+    const cp = pct(r.net, p.capital), ep = pct(r.net, p.equity);
+    return `<div class="pnlt ${r.net < 0 ? 'l' : 'g'}">
+      <div class="k">${esc(r.label)} <b class="mono">${f(r.price)}</b> (${r.move_pct > 0 ? '+' : ''}${r.move_pct.toFixed(2)}%) — ${word}</div>
+      <div class="v">${vnd(r.net, true)}</div>
+      <div class="s">${cp != null ? `${cp > 0 ? '+' : ''}${cp.toFixed(2)}% tổng vốn` : 'Chưa nhập vốn trong cài đặt'}${ep != null ? ` · ${ep > 0 ? '+' : ''}${ep.toFixed(1)}% vốn tự có của lệnh` : ''}</div>
+    </div>`;
+  };
+  const L = stop ? Math.max(0, -stop.net) : 0, G = tgt ? Math.max(0, tgt.net) : 0;
+  const bar = L + G > 0 ? `<div class="pnlbar" title="Tỷ lệ tiền mất / tiền được"><i class="l" style="width:${L / (L + G) * 100}%"></i><i class="g" style="width:${G / (L + G) * 100}%"></i></div>` : '';
+  const winBE = stop && tgt && stop.net < 0 && tgt.net > 0 ? L / (L + G) * 100 : null;
+  const rrNet = stop && tgt && stop.net < 0 && tgt.net > 0 ? G / L : null;
+  const showTax = p.tax_pct > 0, showInt = cost > 0;
+  const tr = (lbl, fn, cls) => `<tr class="${cls || ''}"><td>${lbl}</td>${rows.map(r => `<td class="${cls === 'net' ? (r.net < 0 ? 'dn' : 'up') : ''}">${fn(r)}</td>`).join('')}</tr>`;
+  const tbl = `<div class="pnlwrap"><table class="pnltbl">
+      <tr><th></th>${rows.map(r => `<th>${esc(r.label)}</th>`).join('')}</tr>
+      ${tr('Giá thoát', r => f(r.price))}
+      ${tr('Lãi / lỗ theo giá', r => vnd(r.gross, true))}
+      ${tr(`Phí giao dịch 2 chiều (${p.fee_pct}%/chiều)`, r => vnd(-r.fees))}
+      ${showTax ? tr(`Thuế bán (${p.tax_pct}%)`, r => vnd(-r.tax)) : ''}
+      ${showInt ? tr(`${esc((p.cost_label || 'lãi vay').replace(/^./, c => c.toUpperCase()))} · ${days} ngày`, r => vnd(-r.interest)) : ''}
+      ${tr('Thực nhận', r => vnd(r.net, true), 'net')}
+    </table></div>`;
+  const qtyTxt = `${Math.round(p.qty).toLocaleString('vi-VN')} ${esc(p.qty_unit)}${p.qty_src === 'max' ? ' <span class="faint">(chưa nhập KL — dùng KL tối đa theo cài đặt)</span>' : ''}`;
+  return `<div class="ct sm">Nếu vào lệnh này — tiền mất / được khi chạm cắt lỗ, chốt lời</div>
+    <div class="faint" style="margin-top:4px">${ev.side_label} ${qtyTxt} · giá trị vị thế ${vnd(p.pos_vnd)} · đã trừ ${esc(p.fee_label)}${showTax ? ', thuế bán' : ''}${showInt ? ', ' + esc((p.cost_label || 'lãi vay').toLowerCase()) : ''}</div>
+    <div class="pnlbox">${tile(stop, 'l')}${tile(tgt, 'g')}</div>
+    ${bar}
+    <div class="pnlopt">
+      ${showInt ? `<label>Giữ lệnh <input type="number" min="0" max="3650" step="1" value="${days}" onchange="pnlDays(this.value)"> ngày <span class="faint">(${vnd(cost)}/ngày)</span></label>` : ''}
+      <span>Hoà vốn sau phí${showTax ? ' &amp; thuế' : ''}: <b class="mono">${f(p.breakeven)}</b></span>
+      ${rrNet != null ? `<span>Lời/lỗ thực: <b class="mono">1:${rrNet.toFixed(2)}</b></span>` : ''}
+      ${winBE != null ? `<span>Cần thắng ≥ <b class="mono">${winBE.toFixed(0)}%</b> số lệnh như thế này để không lỗ</span>` : ''}
+    </div>
+    ${tbl}`;
+}
+function pnlDays(v) {
+  const n = Math.max(0, Math.min(3650, parseInt(v, 10) || 0)), sec = $('pnlsec');
+  if (!sec || !PNL_EV) return;
+  sec.innerHTML = pnlHTML(PNL_EV, n);
+  const inp = sec.querySelector('.pnlopt input');
+  if (inp) inp.focus();
 }
 // Phần margin của kết quả đánh giá: vốn tự có / vay, ngưỡng call & xử lý, lãi vay, kịch bản xấu.
 function marginHTML(ev) {
@@ -2115,7 +2340,8 @@ async function suggestLevels() {
 }
 const SETTING_FIELDS = [['s-risk', 'max_risk_pct'], ['s-pos', 'max_pos_pct'], ['s-rate', 'margin_rate'], ['s-lev', 'max_leverage'],
   ['s-call', 'call_pct'], ['s-force', 'force_pct'], ['s-bnfund', 'bn_funding'], ['s-bnlev', 'max_lev_crypto'],
-  ['s-bnmlc', 'bn_ml_call'], ['s-bnmll', 'bn_ml_liq'], ['s-bnrate', 'bn_margin_rate'], ['s-mm', 'lev_mm_pct']];
+  ['s-bnmlc', 'bn_ml_call'], ['s-bnmll', 'bn_ml_liq'], ['s-bnrate', 'bn_margin_rate'], ['s-mm', 'lev_mm_pct'],
+  ['s-feevn', 'fee_vn'], ['s-feebn', 'fee_crypto'], ['s-feefut', 'fee_fut']];
 async function saveRiskSettings() {
   const body = {capital: $('s-cap').value, auto_rates: $('s-auto').checked ? 1 : 0};
   SETTING_FIELDS.forEach(([id, k]) => { body[k] = $(id).value.replace(',', '.'); });
@@ -2473,7 +2699,13 @@ function renderUS() {
     <div title="Xu hướng 3 tháng × động lượng 1 tuần so với trung bình 11 ngành"><div class="k">Luân chuyển ngành ⓘ</div><div class="v" style="font-size:13px;line-height:1.7">${Object.entries(US_QUAD).map(([q, [n, c]]) => `<span class="badge ${c}">${n} ${quads[q] || 0}</span>`).join(' ')}</div></div>`;
   usTiles(document.getElementById('usSectors'), secs.slice().sort((a, b) => (b.mcap || 0) - (a.mcap || 0)), 36, true);
   const sel = secs.find(s => s.sym === usSel);
-  const mem = ((d.members || {})[usSel] || []).slice().sort((a, b) => (b.mcap || 0) - (a.mcap || 0)).slice(0, 40);
+  // Chỉ hiện mã có thanh khoản (giá × KL phiên gần nhất) từ mức trung bình các cổ phiếu đang theo dõi trở lên.
+  const memAll = (d.members || {})[usSel] || [];
+  const memLiq = d.avg_dv ? memAll.filter(x => x.dv == null || x.dv >= d.avg_dv) : memAll;
+  const mem = memLiq.slice().sort((a, b) => (b.mcap || 0) - (a.mcap || 0)).slice(0, 40);
+  document.getElementById('usStocksNote').textContent = d.avg_dv
+    ? `${memLiq.length}/${memAll.length} mã thanh khoản ≥ TB thị trường ($${(d.avg_dv / 1e6).toLocaleString('en-US', {maximumFractionDigits: 0})} triệu/phiên) · ô theo vốn hoá`
+    : '40 mã vốn hoá lớn nhất · ô theo vốn hoá';
   document.getElementById('usStocksTitle').textContent = sel ? `Cổ phiếu · ${sel.vi} (${sel.sym}) ${usPct(sel.perf[P])}` : 'Cổ phiếu trong ngành';
   usTiles(document.getElementById('usStocks'), mem, 48, false);
   const cols = [['w', '1T'], ['m', '1Th'], ['q', '3Th'], ['ytd', 'YTD'], ['y', '1N']].filter(c => c[0] !== P);
@@ -2491,6 +2723,149 @@ function renderUS() {
     }).join('') + '</tbody>';
 }
 
+// ===== Bảng giá VN30: sắp xếp theo cột Giá, +/- (% tăng/giảm), KL (khối lượng khớp) NN mua, NN bán, Room.
+// Bấm nút đang chọn để đảo chiều (↓ lớn → nhỏ, ↑ nhỏ → lớn). Lựa chọn lưu trên máy. =====
+let boardSort = {k: 'vol', d: -1};
+try { const v = JSON.parse(localStorage.getItem('boardSort3') || 'null'); if (v && ['chg', 'vol', 'px', 'fb', 'fs', 'room'].includes(v.k)) boardSort = v; } catch (e) {}
+// Bấm (hoặc Enter) vào tiêu đề cột Giá, +/-, KL, NN mua, NN bán, Room -> sắp xếp; vùng bảng được thay khi làm mới nên gắn ở document.
+document.addEventListener('click', e => { const h = e.target.closest('.board .bh'); if (h) setBoardSort(h.dataset.k); });
+document.addEventListener('keydown', e => { const h = e.target.closest && e.target.closest('.board .bh'); if (h && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setBoardSort(h.dataset.k); } });
+function setBoardSort(k) {
+  boardSort = boardSort.k === k ? {k, d: -boardSort.d} : {k, d: -1};
+  try { localStorage.setItem('boardSort3', JSON.stringify(boardSort)); } catch (e) {}
+  sortBoard();
+  const l = $('blist'); if (l) l.scrollTop = 0;
+}
+function sortBoard() {
+  const list = $('blist');
+  if (!list) return;
+  document.querySelectorAll('.board .bh').forEach(b => {
+    const on = b.dataset.k === boardSort.k;
+    b.classList.toggle('on', on);
+    b.querySelector('i').textContent = on ? (boardSort.d < 0 ? '↓' : '↑') : '';
+  });
+  const num = (el, k) => {
+    const q = allQuotes[el.dataset.key];
+    if (k === 'chg') {
+      const base = +el.dataset.base;
+      if (base) return q && q.price ? (q.price / base - 1) * 100 : null;
+      return q && q.chg != null ? q.chg : (el.dataset.chg === '' ? null : +el.dataset.chg);
+    }
+    if (k === 'px') return q && q.price != null ? q.price : null;
+    if (k === 'fb' || k === 'fs' || k === 'room') return el.dataset[k] === '' ? null : +el.dataset[k];
+    return +el.dataset.vol || 0;
+  };
+  const rows = [...list.querySelectorAll('.brow')];
+  rows.sort((a, b) => {
+    const x = num(a, boardSort.k), y = num(b, boardSort.k);
+    if (x == null || y == null) return (x == null) - (y == null);  // chưa có số liệu xuống cuối
+    return (x - y) * boardSort.d || a.dataset.sym.localeCompare(b.dataset.sym);
+  });
+  rows.forEach(r => list.appendChild(r));
+}
+sortBoard();
+
+// ===== Cổ phiếu Việt Nam: heatmap cổ phiếu trong từng chỉ số ngành HOSE (tương tự tab CK Mỹ) =====
+let vnSecData = null, vnSecAt = 0, vnSec = null;
+try { vnSec = localStorage.getItem('vnSector'); } catch (e) {}
+async function loadVNSec(force) {
+  if (!force && vnSecData && Date.now() - vnSecAt < 15000) { renderVNSec(); return; }
+  try {
+    const d = await (await fetch('/api/vn-sectors', {cache: 'no-store'})).json();
+    if (d && d.members) { vnSecData = d; vnSecAt = Date.now(); }
+  } catch (e) { /* mất mạng: giữ dữ liệu cũ */ }
+  renderVNSec();
+}
+setInterval(() => { if (curPane === 'co-phieu' && !document.hidden) loadVNSec(true); }, 15000);
+function selectVNSector(code) {
+  vnSec = code;
+  try { localStorage.setItem('vnSector', code); } catch (e) {}
+  renderVNSec();
+}
+function markVNSec() {
+  document.querySelectorAll('.js-heat[data-key^="SEC:"]').forEach(el =>
+    el.classList.toggle('sel', curPane === 'co-phieu' && el.dataset.key === 'SEC:' + vnSec));
+}
+// Bấm ô ngành (ở Tổng quan hoặc Cổ phiếu VN) -> xem cổ phiếu của ngành đó.
+document.addEventListener('click', e => {
+  const t = e.target.closest('.js-heat[data-key^="SEC:"]');
+  if (!t) return;
+  selectVNSector(t.dataset.key.slice(4));
+  if (curPane !== 'co-phieu') openPane('co-phieu');
+  markVNSec();
+  setTimeout(() => $('vnSecBox').scrollIntoView({behavior: 'smooth', block: 'start'}), 60);
+});
+function vnBil(v) {
+  if (!v) return '—';
+  return v >= 1e12 ? (v / 1e12).toLocaleString('vi-VN', {maximumFractionDigits: 2}) + ' nghìn tỷ' : Math.round(v / 1e9).toLocaleString('vi-VN') + ' tỷ';
+}
+function renderVNSec() {
+  const d = vnSecData;
+  if (!d || !d.members) return;
+  const codes = Object.keys(d.names).filter(c => (d.members[c] || []).length);
+  if (!codes.length) return;
+  if (!vnSec || !codes.includes(vnSec)) vnSec = codes[0];
+  $('vnSecSeg').innerHTML = codes.map(c =>
+    `<button class="${c === vnSec ? 'on' : ''}" onclick="selectVNSector('${c}')">${esc(d.names[c])}</button>`).join('');
+  // % theo kỳ đang chọn ở heatmap ngành: Ngày = % phiên, Tuần/Tháng/Năm = giá / gốc kỳ − 1.
+  const P = heatPeriod;
+  const all = (d.members[vnSec] || []).map(x => {
+    const b = P === 'd' ? null : (x.b || {})[P];
+    return {...x, pc: P === 'd' ? x.chg : (b && x.price ? (x.price / b - 1) * 100 : null)};
+  });
+  all.forEach(x => { x.pval = P === 'd' ? x.val : (x.pv || {})[P]; });
+  const rows = all.slice().sort((a, b) => (b.pval || 0) - (a.pval || 0));
+  const withc = all.filter(x => x.pc != null);
+  const up = withc.filter(x => x.pc > 0).length, dn = withc.filter(x => x.pc < 0).length;
+  const val = all.reduce((a, x) => a + (x.pval || 0), 0);
+  const secEl = document.querySelector(`.js-heat[data-key="SEC:${vnSec}"]`);
+  const sc = secEl ? heatPct(secEl) : null;
+  const sorted = withc.slice().sort((a, b) => b.pc - a.pc);
+  const best = sorted.slice(0, 3), worst = sorted.slice(-3).reverse().filter(x => x.pc < 0);
+  const day = d.day ? `${d.day.slice(8, 10)}/${d.day.slice(5, 7)}` : '';
+  const bd = P !== 'd' && (d.bdays || {})[P];
+  const per = P === 'd' ? (d.prev ? ` · kết quả phiên ${day}` : '')
+    : ` · ${HEAT_LABEL[P]}` + (bd ? ` (so với đóng cửa ${bd.slice(8, 10)}/${bd.slice(5, 7)})` : ' · đang tải dữ liệu lịch sử…');
+  $('vnSecTitle').textContent = `Cổ phiếu · ${d.names[vnSec]} (${vnSec})` + (sc != null ? ' ' + usPct(sc) : '') + per;
+  const lst = xs => xs.length ? xs.map(x => `${esc(x.sym)} <span class="${usCls(x.pc)}">${usPct(x.pc)}</span>`).join(' · ') : '—';
+  $('vnSecSum').innerHTML = `
+    <div><div class="k">Số mã tăng / giảm</div><div class="v"><span class="up">${up}</span> / <span class="dn">${dn}</span></div><div class="s">${all.length} mã trong chỉ số ngành</div></div>
+    <div><div class="k">Giá trị khớp lệnh</div><div class="v">${vnBil(val)}</div><div class="s">tổng các mã thành viên · ${P === 'd' ? 'phiên' : HEAT_LABEL[P]}</div></div>
+    <div><div class="k">Tăng mạnh nhất</div><div class="s" style="font-size:12.5px;margin-top:8px">${lst(best.filter(x => x.pc > 0))}</div></div>
+    <div><div class="k">Giảm mạnh nhất</div><div class="s" style="font-size:12.5px;margin-top:8px">${lst(worst)}</div></div>`;
+  // Chỉ hiện mã có thanh khoản (giá trị khớp lệnh) từ mức trung bình một mã HOSE trở lên.
+  const av = (d.avg || {})[P];
+  const liq = av ? rows.filter(x => (x.pval || 0) >= av) : rows;
+  $('vnSecNote').textContent = (av
+    ? `${liq.length}/${all.length} mã thanh khoản ${P === 'd' ? 'phiên' : HEAT_LABEL[P]} ≥ TB HOSE (${vnBil(av)}/mã)` : 'bấm ô ở Heatmap ngành hoặc chọn bên dưới')
+    + ' · ô to nhỏ theo giá trị khớp lệnh';
+  vnTiles($('vnSecTree'), liq.slice(0, 60), 60);
+  if (!liq.length) $('vnSecTree').innerHTML = '<div class="empty" style="grid-column:1/-1">Không có mã nào trong ngành có thanh khoản từ mức trung bình HOSE trở lên.</div>';
+  markVNSec();
+}
+const VN_SEC_SPAN = {d: 5, w: 10, m: 15, y: 40};  // thang màu cổ phiếu theo kỳ (biến động mạnh hơn chỉ số)
+// Treemap như tab CK Mỹ: diện tích ô ~ giá trị khớp lệnh (cổ phiếu VN không có sẵn vốn hoá).
+function vnTiles(box, items, units) {
+  const total = items.reduce((a, x) => a + (x.pval ?? x.val ?? 0), 0) || 1;
+  const grid = window.matchMedia('(max-width:820px)').matches ? 6 : 12;
+  box.style.gridTemplateColumns = `repeat(${grid},minmax(0,1fr))`;
+  box.innerHTML = '';
+  for (const x of items) {
+    const u = Math.max(2, Math.round((x.pval ?? x.val ?? 0) / total * units));
+    const c12 = Math.min(12, Math.max(2, Math.round(Math.sqrt(u * 2))));
+    const cols = Math.min(grid, Math.max(2, Math.round(c12 * grid / 12)));
+    const rows = Math.min(4, Math.max(1, Math.round(u / c12)));
+    const el = document.createElement('div');
+    el.className = 'ustile';
+    el.style.gridColumn = `span ${cols}`;
+    el.style.gridRow = `span ${rows}`;
+    el.title = `${x.sym} · ${x.name}\nGiá ${x.price != null ? fmt(x.price, 2) : '—'} · GT khớp ${vnBil(x.pval ?? x.val)}`;
+    el.innerHTML = `<div><div class="t1">${esc(x.sym)}</div>${rows > 1 || cols >= 4 ? `<div class="t2">${esc(x.name)}</div>` : ''}</div><div class="t3">${usPct(x.pc)}</div>`;
+    heat(el, x.pc, VN_SEC_SPAN[heatPeriod] || 5);
+    box.appendChild(el);
+  }
+}
+
 function connect() {
   if (es) es.close();
   first = true;
@@ -2500,6 +2875,7 @@ function connect() {
     const snap = JSON.parse(ev.data);
     Object.assign(allQuotes, snap.quotes || {});
     applyQuotes(snap.quotes || {}, !first);
+    if (first) sortBoard();  // lần đầu mới có giá trực tiếp để xếp theo giá / %
     first = false;
     renderMovers();  // pop-up đang mở thì xếp hạng lại theo giá mới
     setLive(true, snap.ts);

@@ -38,14 +38,18 @@ _DEFAULT_SETTINGS = {"capital": 0.0, "max_risk_pct": 2.0, "max_pos_pct": 20.0,
                      # hàng hoá (tuỳ chỉnh) — ký quỹ duy trì (%).
                      "margin_rate": 13.5, "max_leverage": 2.0, "call_pct": 35.0, "force_pct": 30.0,
                      "bn_funding": 0.01, "bn_ml_call": 1.3, "bn_ml_liq": 1.1, "bn_margin_rate": 10.0,
-                     "max_lev_crypto": 10.0, "lev_mm_pct": 0.5, "auto_rates": 1.0}
+                     "max_lev_crypto": 10.0, "lev_mm_pct": 0.5, "auto_rates": 1.0,
+                     # Phí giao dịch (%/chiều) dùng cho kịch bản lãi/lỗ: cổ phiếu VN (phí CTCK), Binance
+                     # Spot/Margin, Binance Futures (taker). Cổ phiếu VN còn thuế bán 0,1% (cố định theo luật).
+                     "fee_vn": 0.15, "fee_crypto": 0.1, "fee_fut": 0.05}
 # Giới hạn hợp lệ khi lưu cài đặt.
 _SETTING_RANGES = (("capital", 0, 1e15), ("max_risk_pct", 0.1, 100), ("max_pos_pct", 1, 100),
                    ("margin_rate", 0, 60), ("max_leverage", 1, 125), ("call_pct", 5, 95), ("force_pct", 1, 90),
                    ("bn_funding", -1, 1), ("bn_ml_call", 1.01, 5), ("bn_ml_liq", 1.0, 3),
                    ("bn_margin_rate", 0, 200), ("max_lev_crypto", 1, 125), ("lev_mm_pct", 0.1, 50),
-                   ("auto_rates", 0, 1))
+                   ("auto_rates", 0, 1), ("fee_vn", 0, 2), ("fee_crypto", 0, 2), ("fee_fut", 0, 2))
 VN_MAX_LEVERAGE = 2.0   # tỷ lệ ký quỹ ban đầu tối thiểu 50% theo quy định giao dịch ký quỹ ở Việt Nam
+VN_SELL_TAX_PCT = 0.1   # thuế TNCN 0,1% trên giá trị bán chứng khoán
 VN_FLOOR_PCT = 7.0      # biên độ sàn HOSE — kịch bản giảm sàn liên tiếp khi hàng chưa về (T+2)
 _CRYPTO_DEC = {"BTC": 0, "ETH": 1, "BNB": 1, "SOL": 2, "XRP": 4, "ADA": 4, "DOGE": 4, "AVAX": 2}
 _CRYPTO_VOL = {"BTC": 3.0, "ETH": 4.0}
@@ -683,6 +687,57 @@ def _margin(a: dict, side: int, lev: float, cfg: dict, entry: float, stop: Optio
     }
 
 
+def _pnl(a: dict, side: int, entry: float, stop: Optional[float], target: Optional[float],
+         qty: Optional[float], money: dict, margin: Optional[dict], settings: dict) -> Optional[dict]:
+    """Kịch bản tiền: nếu vào lệnh như nhập thì chạm cắt lỗ mất bao nhiêu, chạm chốt lời được bao nhiêu (₫),
+    đã trừ phí giao dịch hai chiều và thuế bán (cổ phiếu VN). Lãi vay / funding theo số ngày giữ lệnh do
+    giao diện tính thêm từ margin.cost_day. Chưa nhập khối lượng thì dùng khối lượng tối đa theo cài đặt."""
+    q_src = "input"
+    if not qty:
+        qty, q_src = money.get("max_qty"), "max"
+    if not qty or qty <= 0 or not (stop or target):
+        return None
+    to_vnd = money["to_vnd"]
+    if a["cls"] == "vn":
+        fee, tax, fee_label = settings["fee_vn"], VN_SELL_TAX_PCT, "phí CTCK"
+    elif a["cls"] == "crypto":
+        fut = bool(margin) and margin.get("venue") == "binance_futures"
+        fee, tax = settings["fee_fut" if fut else "fee_crypto"], 0.0
+        fee_label = "phí Binance Futures" if fut else "phí Binance"
+    else:
+        fee, tax, fee_label = 0.0, 0.0, "phí"
+    capital = settings["capital"] or 0
+    pos_vnd = entry * qty * to_vnd
+    equity = margin["equity"] if margin and margin.get("equity") else None
+    cost_day = margin.get("cost_day") if margin else None
+    if margin and q_src == "max":  # margin chưa tính được vì thiếu KL -> tính theo KL tối đa
+        lev = margin["leverage"]
+        equity = pos_vnd / lev
+        cost_day = margin_cost_day(margin["cfg"], pos_vnd, lev)
+
+    def scen(key: str, label: str, px: float) -> dict:
+        gross = side * (px - entry) * qty * to_vnd
+        fees = fee / 100 * (entry + px) * qty * to_vnd
+        # thuế tính trên giá trị BÁN: lệnh mua -> bán ở giá thoát (VN không bán khống)
+        taxes = tax / 100 * (px if side > 0 else entry) * qty * to_vnd
+        return {"key": key, "label": label, "price": px, "move_pct": (px / entry - 1) * 100,
+                "gross": gross, "fees": fees, "tax": taxes, "net": gross - fees - taxes}
+
+    rows = []
+    if stop:
+        rows.append(scen("stop", "Chạm cắt lỗ", stop))
+    if target:
+        rows.append(scen("target", "Chạm chốt lời", target))
+    # Giá hoà vốn sau phí + thuế (chưa gồm lãi vay): mua: p-e = f(e+p) + t·p ; bán: e-p = f(e+p) + t·e
+    f, t = fee / 100, tax / 100
+    be = entry * (1 + f) / (1 - f - t) if side > 0 else entry * (1 - f - t) / (1 + f)
+    return {"qty": qty, "qty_src": q_src, "qty_unit": a["qty_unit"], "fee_pct": fee, "tax_pct": tax,
+            "fee_label": fee_label, "pos_vnd": pos_vnd, "capital": capital or None,
+            "equity": equity, "cost_day": cost_day,
+            "cost_label": margin.get("rate_desc") if margin else None,
+            "days_default": 3 if a["cls"] == "vn" else 1, "breakeven": be, "rows": rows}
+
+
 def level_of(score: float) -> Tuple[str, str]:
     return ("Thấp", "lo") if score < 35 else (("Trung bình", "mid") if score < 60 else ("Cao", "hi"))
 
@@ -746,6 +801,7 @@ def evaluate(req: dict, ctx: Optional[dict] = None, open_same: int = 0) -> dict:
             pass
     margin = _margin(a, side, lev, mcfg, entry, stop, target, qty, money["to_vnd"], settings, price,
                      money["risk_amt"], days_held)
+    pnl = _pnl(a, side, entry, stop, target, qty, money, margin, settings)
     related = _related_news(a, ctx)
     ev_factor, events = _events(a, ctx)
     factors = [_market_trend(a, side, ctx), _policy(a, side, ctx), _news(a, side, related), ev_factor,
@@ -777,7 +833,7 @@ def evaluate(req: dict, ctx: Optional[dict] = None, open_same: int = 0) -> dict:
         "score": round(total), "level": lvl, "level_class": lvl_cls,
         "market_score": round(market_score), "market_level": mlvl, "market_class": mcls,
         "money_status": "bad" if n_bad else ("warn" if n_warn else "ok"),
-        "factors": factors, "money": money, "margin": margin, "leverage": lev,
+        "factors": factors, "money": money, "margin": margin, "leverage": lev, "pnl": pnl,
         "margin_status": (None if not margin else ("bad" if any(c["status"] == "bad" for c in margin["checks"])
                                                    else ("warn" if any(c["status"] == "warn" for c in margin["checks"])
                                                          else "ok"))),

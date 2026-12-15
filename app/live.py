@@ -138,6 +138,185 @@ _vn_client = None
 # Trường quyết định các ô tổng hợp của tab Cổ phiếu (ngoài giá/%) — đổi thì báo giao diện làm mới.
 _VN_AGG_FIELDS = ("price", "chg", "vol", "val", "qty", "adv", "dec", "flat", "bu", "sd", "fbv", "fsv")
 
+# Kết quả phiên trước. Trước phiên mới (sáng sớm) SSI xoá số liệu khớp lệnh: giá = tham chiếu,
+# KL = 0, độ rộng = 0. Khi đó (và lúc ATO chưa có lệnh khớp) hiển thị lại kết quả phiên gần nhất:
+# - Ngoài giờ giao dịch mà SSI còn số liệu phiên -> lưu toàn bộ CK VN vào kv `vn_last_session`.
+# - SSI đã xoá mà chưa có bản lưu đúng phiên trước (vd máy tắt lúc đóng cửa) -> dựng lại từ nến
+#   ngày SSI cho 5 chỉ số sàn, chỉ số ngành, rổ VN30 và các mã thuộc ngành (thiếu độ rộng,
+#   dòng tiền, khối ngoại).
+_SSI_CHART = "https://iboard-api.ssi.com.vn/statistics/charts/history"
+_KV_LAST = "vn_last_session"
+_KV_MEMBERS = "vn_sector_members"
+_MEMBERS_EVERY_S = 6 * 3600
+_BOOT_RETRY_S = 600
+_last_session: Optional[dict] = None   # {"day": "YYYY-MM-DD", "quotes": {...}, "partial": bool}
+_loaded = False
+_prev_day: Optional[str] = None        # đang hiển thị kết quả phiên này thay số liệu SSI đã xoá
+_ssi_day: Optional[str] = None         # ngày giao dịch SSI đang chuẩn bị/đang chạy (tradingDate)
+_prev_expected: Dict[str, str] = {}    # ngày SSI -> phiên giao dịch liền trước (theo nến VNINDEX)
+_members: Dict[str, List[str]] = {}    # chỉ số ngành HOSE -> mã thành phần
+_vn_last.update({"members": 0.0, "boot": 0.0})
+
+
+def _load_saved() -> None:
+    global _loaded, _last_session, _members
+    if _loaded:
+        return
+    _loaded = True
+    from . import storage
+    try:
+        _last_session = json.loads(storage.kv_get(_KV_LAST) or "null")
+        _members = json.loads(storage.kv_get(_KV_MEMBERS) or "{}")
+    except Exception:  # noqa: BLE001 — bản lưu hỏng thì bỏ qua
+        _last_session, _members = None, {}
+
+
+def _save(key: str, value) -> None:
+    from . import storage
+    try:
+        storage.kv_set(key, json.dumps(value, ensure_ascii=False))
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _vn_key(k: str) -> bool:
+    return k.startswith(("VN:", "SEC:")) or k in {key for key, _, _ in VN_INDICES}
+
+
+def _daily(client, symbol: str, days: int = 20) -> List[Tuple[str, float, float]]:
+    """Nến ngày SSI: [(ngày, đóng cửa, khối lượng)] cũ -> mới."""
+    now = int(time.time())
+    r = client.get(f"{_SSI_CHART}?resolution=1D&symbol={symbol}&from={now - days * 86400}&to={now}",
+                   headers=_SSI_HEADERS)
+    r.raise_for_status()
+    d = r.json().get("data") or {}
+    return [(datetime.fromtimestamp(t, _VN_TZ).strftime("%Y-%m-%d"), float(c), float(v or 0))
+            for t, c, v in zip(d.get("t", []), d.get("c", []), d.get("v", [])) if c]
+
+
+def _bootstrap(client, before: str, vn30: List[str]) -> Optional[dict]:
+    """Dựng kết quả phiên liền trước ngày `before` từ nến ngày SSI."""
+    idx = {key: ssi for key, _, ssi in VN_INDICES}
+    targets = {**idx, **{f"SEC:{code}": code for code, _ in VN_SECTORS},
+               **{f"VN:{s}": s for s in vn30}}
+    # Mã thuộc các ngành (trừ rổ vốn hoá vừa/nhỏ) để heatmap cổ phiếu theo ngành có số liệu.
+    for code, syms in _members.items():
+        if code not in ("VNMID", "VNSML"):
+            targets.update({f"VN:{s}": s for s in syms})
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        futs = {k: pool.submit(_daily, client, sym) for k, sym in targets.items()}
+    bars = {}
+    for k, f in futs.items():
+        try:
+            b = [x for x in f.result() if x[0] < before]
+        except Exception:  # noqa: BLE001
+            continue
+        if len(b) >= 2:
+            bars[k] = b
+    if "VNINDEX" not in bars:
+        return None
+    day = bars["VNINDEX"][-1][0]
+    qt = datetime.fromisoformat(f"{day}T15:00:00+07:00").astimezone(timezone.utc).isoformat(timespec="seconds")
+    out = {}
+    for k, b in bars.items():
+        (d1, c1, v1), (_, c0, _) = b[-1], b[-2]
+        if d1 != day:
+            continue  # mã ngừng giao dịch phiên đó
+        q = {"chg": (c1 / c0 - 1) * 100, "src": "SSI", "live": False}
+        if k.startswith("VN:"):
+            old = _quotes.get(k, {})
+            q.update(price=c1 * 1000, vol=v1, val=c1 * 1000 * v1, name=old.get("name", k[3:]), qt=None,
+                     ref=c0 * 1000)
+        else:
+            q.update(price=c1, qt=qt, qty=v1 if k in idx else None)
+        out[k] = q
+    return {"day": day, "quotes": out, "partial": True}
+
+
+def _expected_prev(client, before: str) -> Optional[str]:
+    """Phiên giao dịch liền trước ngày `before` (bỏ qua cuối tuần, nghỉ lễ) theo nến VNINDEX."""
+    if before not in _prev_expected:
+        days = [d for d, _, _ in _daily(client, "VNINDEX") if d < before]
+        if not days:
+            return None
+        _prev_expected.clear()
+        _prev_expected[before] = days[-1]
+    return _prev_expected[before]
+
+
+def _refresh_members(client) -> None:
+    global _members
+    jobs = {code: f"/stock/group/{code}" for code, _ in VN_SECTORS}
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        futs = {code: pool.submit(_ssi, client, path) for code, path in jobs.items()}
+    fresh = {}
+    for code, f in futs.items():
+        try:
+            syms = [s["stockSymbol"] for s in f.result() or [] if s.get("stockSymbol")]
+        except Exception:  # noqa: BLE001
+            continue
+        if syms:
+            fresh[code] = syms
+    if fresh:
+        _members = {**_members, **fresh}
+        _save(_KV_MEMBERS, _members)
+
+
+def _session_fallback(client, fresh: Dict[str, dict], vn30: List[str]) -> Dict[str, dict]:
+    """Nếu SSI đã xoá số liệu phiên: thay bằng kết quả phiên trước. Nếu còn số liệu mà đang ngoài
+    giờ: lưu lại làm kết quả phiên."""
+    global _last_session, _prev_day
+    vni = fresh.get("VNINDEX") or _quotes.get("VNINDEX") or {}
+    if vni.get("qty"):
+        _prev_day = None
+        if not vn_session_open() and vni.get("qt") and any(k.startswith("VN:") for k in fresh):
+            day = datetime.fromisoformat(vni["qt"]).astimezone(_VN_TZ).strftime("%Y-%m-%d")
+            merged = {k: {f: v for f, v in q.items() if f not in ("ver", "dir")}
+                      for k, q in {**_quotes, **fresh}.items() if _vn_key(k)}
+            for q in merged.values():
+                q["live"] = False
+            snap = {"day": day, "quotes": merged, "partial": False}
+            last = _last_session or {}
+            if (last.get("day") != day or last.get("partial")
+                    or (last.get("quotes", {}).get("VNINDEX") or {}).get("qty") != vni.get("qty")
+                    or len(last.get("quotes", {})) < len(merged)):
+                _last_session = snap
+                _save(_KV_LAST, snap)
+        return fresh
+    if not _ssi_day:
+        return fresh
+    # SSI đã xoá số liệu: bảo đảm có bản lưu đúng phiên liền trước.
+    last = _last_session or {}
+    try:
+        expected = _expected_prev(client, _ssi_day)
+    except Exception:  # noqa: BLE001
+        expected = last.get("day")
+    if expected and last.get("day") != expected and time.time() - _vn_last["boot"] >= _BOOT_RETRY_S:
+        _vn_last["boot"] = time.time()
+        try:
+            snap = _bootstrap(client, _ssi_day, vn30)
+        except Exception:  # noqa: BLE001
+            snap = None
+        if snap and snap["day"] == expected:
+            _last_session = last = snap
+            _save(_KV_LAST, snap)
+    if not last.get("quotes") or not last.get("day") or last["day"] >= _ssi_day:
+        _prev_day = None
+        return fresh
+    _prev_day = last["day"]
+    saved = last["quotes"]
+    out = {}
+    for k, q in fresh.items():
+        if k in saved:
+            out[k] = dict(saved[k])
+            if q.get("name") and k.startswith("VN:"):
+                out[k]["name"] = q["name"]  # bản dựng từ nến không có tên công ty
+        else:
+            out[k] = q
+    for k, q in saved.items():
+        out.setdefault(k, dict(q))
+    return out
+
 # Phiên khớp lệnh liên tục + ATO/ATC (phút tính từ 0:00 giờ VN): 9:00–11:30 và 13:00–14:45.
 _VN_MATCHING = ((9 * 60, 11 * 60 + 30), (13 * 60, 14 * 60 + 45))
 
@@ -184,6 +363,8 @@ def _vn_stock(s: dict, session: bool) -> Optional[Tuple[str, dict]]:
         "vol": _num(s.get("nmTotalTradedQty")), "val": _num(s.get("nmTotalTradedValue")),
         "avg": _num(s.get("avgPrice")), "bu": _num(s.get("stockBUVol")), "sd": _num(s.get("stockSDVol")),
         "fbv": _num(s.get("buyForeignValue")), "fsv": _num(s.get("sellForeignValue")),
+        "fbq": _num(s.get("buyForeignQtty")), "fsq": _num(s.get("sellForeignQtty")),
+        "room": _num(s.get("remainForeignQtty")),  # số CP nhà đầu tư nước ngoài còn được mua
     }
 
 
@@ -208,6 +389,7 @@ def _fetch_vn(client, slow: bool) -> Tuple[Dict[str, dict], Dict[str, List[str]]
     with ThreadPoolExecutor(max_workers=min(len(jobs), 10)) as pool:
         futures = {name: pool.submit(_ssi, client, path) for name, path in jobs.items()}
     out, groups, failed = {}, {}, []
+    trading_day = [None]
     for name, fut in futures.items():
         try:
             data = fut.result()
@@ -222,6 +404,9 @@ def _fetch_vn(client, slow: bool) -> Tuple[Dict[str, dict], Dict[str, List[str]]
         else:
             syms = []
             for s in data or []:
+                if s.get("tradingDate") and len(str(s["tradingDate"])) == 8:
+                    td = str(s["tradingDate"])
+                    trading_day[0] = f"{td[:4]}-{td[4:6]}-{td[6:]}"
                 row = _vn_stock(s, session)
                 if row:
                     out[row[0]] = row[1]
@@ -230,6 +415,9 @@ def _fetch_vn(client, slow: bool) -> Tuple[Dict[str, dict], Dict[str, List[str]]
                 groups[ident] = syms
     if failed and not out:
         raise RuntimeError("SSI: " + ", ".join(failed))
+    if trading_day[0]:
+        global _ssi_day
+        _ssi_day = trading_day[0]
     return out, groups
 
 
@@ -303,7 +491,12 @@ def refresh_vn() -> None:
     try:
         if _vn_client is None:
             _vn_client = get_client(keepalive_s=120)
+        _load_saved()
         fresh, groups = _fetch_vn(_vn_client, slow_due)
+        if now_s - _vn_last["members"] >= _MEMBERS_EVERY_S or not _members:
+            _vn_last["members"] = now_s
+            _refresh_members(_vn_client)
+        fresh = _session_fallback(_vn_client, fresh, groups.get("VN30") or _groups.get("VN30", []))
     except Exception as e:  # noqa: BLE001
         if _vn_client is not None:  # bỏ kết nối có thể đã hỏng, nhịp sau mở lại
             _vn_client.close()
@@ -353,6 +546,24 @@ def quotes() -> Dict[str, dict]:
 def groups() -> Dict[str, List[str]]:
     with _lock:
         return {g: list(s) for g, s in _groups.items()}
+
+
+def sector_members() -> Dict[str, List[str]]:
+    with _lock:
+        return {c: list(s) for c, s in _members.items()}
+
+
+def prev_session_day() -> Optional[str]:
+    """Ngày phiên đang hiển thị thay cho số liệu SSI đã xoá (None = số liệu SSI hiện tại)."""
+    return _prev_day
+
+
+def vn_data_day() -> Optional[str]:
+    """Ngày của phiên mà số liệu CK VN đang hiển thị thuộc về."""
+    if _prev_day:
+        return _prev_day
+    qt = (_quotes.get("VNINDEX") or {}).get("qt")
+    return datetime.fromisoformat(qt).astimezone(_VN_TZ).strftime("%Y-%m-%d") if qt else None
 
 
 def snapshot(since: int = 0) -> dict:

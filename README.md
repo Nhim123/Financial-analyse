@@ -71,8 +71,22 @@ Sau khi chạy (cách nào cũng được), mở trình duyệt: **http://localh
     Crypto, USD/tỷ giá). Cột phải: chỉ số Dovish/Hawkish của lĩnh vực + bảng tác động tới từng
     nhóm thị trường (điểm nghiêng co lại khi ít tin mang tín hiệu). Nút Quay lại của trình duyệt
     đưa về Tổng quan.
-  - **Cổ phiếu Việt Nam** — bảng giá 14 mã HOSE thanh khoản lớn nhất ("Xem tất cả" = toàn sàn),
-    độ rộng thị trường, thanh khoản phiên so với TB20, dòng tiền chủ động, khối ngoại ròng, tin VN.
+  - **Cổ phiếu Việt Nam** — bảng giá rổ VN30 (xếp theo giá trị khớp lệnh), độ rộng thị trường,
+    thanh khoản phiên so với TB20, dòng tiền chủ động, khối ngoại ròng, heatmap ngành → bấm ngành
+    (hoặc chọn tên ngành) để xem heatmap cổ phiếu thành viên (ô theo giá trị khớp lệnh, màu theo %
+    phiên), tin VN. Ngoài giờ: khi SSI đã xoá số liệu để chuẩn bị phiên mới, hiển thị **kết quả phiên
+    trước** (lưu lúc đóng cửa ở kv `vn_last_session`; máy tắt lúc đóng cửa thì dựng lại từ nến ngày SSI
+    cho chỉ số, chỉ số ngành và các mã thuộc ngành — độ rộng đếm từ các mã đó, không có dòng tiền/khối ngoại).
+    Bảng giá có cột NN mua / NN bán / Room ngoại; thẻ Giao dịch khối ngoại (top mua/bán ròng HOSE). Nút
+    **Ngày / Tuần / Tháng / Năm** ở đầu màn đổi toàn bộ số liệu theo kỳ (cookie `vnp`, tính ở server):
+    % so với đóng cửa điều chỉnh phiên cuối trước kỳ, KL / giá trị / khối ngoại cộng dồn cả kỳ, độ rộng,
+    thanh khoản 3 sàn. Lịch sử các phiên đã đóng cửa lấy một lần mỗi ngày từ API công khai VNDirect
+    (`app/vn_history.py`); phiên hiện tại lấy trực tiếp từ SSI. Mua/bán chủ động chỉ có số liệu phiên.
+    Heatmap cổ phiếu (VN và Mỹ) chỉ hiện mã có thanh khoản từ mức trung bình thị trường trở lên.
+    Thẻ **Khẩu vị rủi ro thị trường** (`app/market_risk.py`): thang 0–100 theo kỳ đang chọn, gộp 6 chỉ báo
+    của HOSE — độ rộng, beta cao vs beta thấp, đầu cơ (giá < 10.000 đ) vs 30 bluechip, thanh khoản so với
+    60 phiên trước kỳ, khối ngoại so với bình quân 1 năm, biến động VNINDEX so với 1 năm trước; kèm điểm
+    các kỳ trước (20 phiên / 12 tuần / 12 tháng / 2 năm). Lịch sử VNDirect lấy từ tháng 9 hai năm trước.
   - **CK Mỹ** — 11 nhóm ngành S&P 500 (quỹ Sector SPDR) và ~230 cổ phiếu lớn nhất các ngành, dữ liệu
     Yahoo Finance (trễ ~15 phút, lấy mỗi 10 phút): chọn kỳ Hôm nay / 1 tuần / 1, 3, 6 tháng / YTD / 1 năm;
     heatmap ngành (ô theo tổng tài sản quỹ) → bấm ngành để xem heatmap cổ phiếu (ô theo vốn hoá); bảng
@@ -102,6 +116,12 @@ Sau khi chạy (cách nào cũng được), mở trình duyệt: **http://localh
     `/danhgia MUA FPT 58.2 SL 56 TP 62 KL 1000` (chỉ đánh giá), `/vaolenh …` (đánh giá + lưu),
     `/lenhmo`, `/dong 12 [giá]`, `/caidat 500000000 2 20`, `/lichtuan`, `/danhmuc`, `/trogiup` — bot chỉ nhận lệnh từ đúng
     `TELEGRAM_CHAT_ID`. Kết quả là đánh giá định lượng để tham khảo, không phải khuyến nghị mua/bán.
+  - **Nếu vào lệnh này — tiền mất / được**: ngay dưới điểm rủi ro, hai ô số tiền **thực nhận** khi chạm cắt
+    lỗ và khi chạm chốt lời (₫, kèm % tổng vốn và % vốn tự có khi dùng margin), đã trừ phí giao dịch hai
+    chiều, thuế bán 0,1% (cổ phiếu VN) và lãi vay margin / funding Futures theo số ngày giữ lệnh (chỉnh được,
+    mặc định 3 ngày cổ phiếu, 1 ngày coin). Bảng chi tiết từng khoản, giá hoà vốn sau phí & thuế, tỷ lệ
+    lời/lỗ thực và tỷ lệ thắng tối thiểu để không lỗ. Chưa nhập khối lượng thì tính theo khối lượng tối đa
+    theo cài đặt. Phí %/chiều (cổ phiếu VN 0,15%, Binance Spot 0,1%, Futures 0,05%) chỉnh trong Cài đặt quản lý vốn.
   - **Gợi ý cắt lỗ / chốt lời tham chiếu** (`app/levels.py`, nến ngày SSI / Binance / Yahoo; SJC theo
     biến động % vàng thế giới): ATR(14), hỗ trợ/kháng cự fractal 60 phiên. Lệnh mới — cắt lỗ dưới hỗ trợ gần
     nhất 0,25×ATR (hoặc 1,5×ATR), chốt lời 2R hoặc ngay trước kháng cự trong 1,5–3R, mốc 1,5R/2R/3R, khối

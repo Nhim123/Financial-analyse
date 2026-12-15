@@ -8,7 +8,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional
 
-from . import storage
+from . import live, market_risk, storage, vn_history
 from .market_tone import aggregate as tone_aggregate, item_effects, market_effects
 from .config import (ANOMALY_THRESHOLD_PCT, COMMODITIES, CRYPTO, EXTRA_COMMODITIES, EXTRA_CRYPTO,
                      FX_PAIRS, MOVE_ALERT_PCT, STOCKS, VN_SECTORS)
@@ -108,6 +108,25 @@ def _bil(v: Optional[float], signed: bool = False) -> str:
     return f"{v / 1e9:{'+' if signed else ''},.0f} tỷ"
 
 
+def _bil1(v: Optional[float], signed: bool = False) -> str:
+    """VND -> 'x,x tỷ' (một số lẻ, cho giá trị từng mã)."""
+    if v is None:
+        return "—"
+    return f"{v / 1e9:{'+' if signed else ''},.1f}"
+
+
+def _bilc(v: Optional[float]) -> str:
+    """VND -> tỷ gọn cho ô bảng giá: dưới 100 tỷ một số lẻ, từ 100 tỷ bỏ số lẻ."""
+    if v is None:
+        return "—"
+    return f"{v / 1e9:,.1f}" if abs(v) < 100e9 else f"{v / 1e9:,.0f}"
+
+
+def _shares(v: float) -> str:
+    """Số cổ phiếu -> 'x,xx tr' / 'x,x nghìn'."""
+    return f"{v / 1e6:,.2f} tr" if v >= 1e6 else f"{v / 1e3:,.1f} nghìn"
+
+
 def _pts(values: List[float], w: float = 100, h: float = 30) -> str:
     """Toạ độ <polyline> cho sparkline (viewBox 0 0 w h), theo công thức của thiết kế."""
     vals = [v for v in values if v is not None]
@@ -173,7 +192,7 @@ def _heat(chg: Optional[float]) -> Dict[str, str]:
 
 def build(results: List[dict], news: Dict[str, dict], tone: Optional[dict],
           live_quotes: Optional[Dict[str, dict]] = None, groups: Optional[Dict[str, list]] = None,
-          market: Optional[dict] = None, trade_alerts: Optional[list] = None) -> dict:
+          market: Optional[dict] = None, trade_alerts: Optional[list] = None, period: str = "d") -> dict:
     q = live_quotes or {}
     groups = groups or {}
     market = market or {}
@@ -227,6 +246,12 @@ def build(results: List[dict], news: Dict[str, dict], tone: Optional[dict],
                 "dec": d, "live": lv}
 
     vn_open = any(q.get(k, {}).get("live") for k in ("VNINDEX", "VN30"))
+    # Ngoài giờ: số liệu đang hiển thị thuộc phiên nào (SSI đã xoá thì là bản lưu phiên trước).
+    vn_day = live.vn_data_day()
+    vn_session = None
+    if vn_day and not vn_open:
+        d = datetime.strptime(vn_day, "%Y-%m-%d")
+        vn_session = f"{_WEEKDAYS[d.weekday()]} {d:%d/%m}"
 
     # ---------------- Tổng quan ----------------
     cards = [item(k) for k in CARD_KEYS if price(k)[0] is not None]
@@ -271,49 +296,155 @@ def build(results: List[dict], news: Dict[str, dict], tone: Optional[dict],
         mg["in_tabs"] = mg["id"] != "HOSE"
 
     # ---------------- Cổ phiếu Việt Nam ----------------
-    hose_rows = [x for x in map(vn_row, groups.get("HOSE", [])) if x]
-    board = sorted(hose_rows, key=lambda x: -(x["val"] or 0))[:14]
-    for x in board:
-        x["spark"] = spark(x["key"])
-        v = x["vol"] or 0
-        x["vol_str"] = f"{v / 1e6:,.1f}M" if v >= 1e6 else f"{v / 1e3:,.0f}K"
+    # Kỳ xem (Ngày / Tuần / Tháng / Năm, chọn ở đầu màn): ngoài "d", số liệu = các phiên đã đóng
+    # cửa trong kỳ (vn_history, VNDirect) + phiên đang hiển thị (SSI trực tiếp).
+    ph = vn_history.period(period, vn_day) if period != "d" else None
+    vp = period if ph else "d"
+    phs = ph["stocks"] if ph else {}
 
+    def per(sym: str) -> dict:
+        """Số liệu một mã theo kỳ: chg (%), vol, val, fb, fs (khối ngoại mua / bán), base (đồng)."""
+        s = q.get(f"VN:{sym}", {})
+        cur = {"chg": s.get("chg"), "vol": s.get("vol"), "val": s.get("val"), "fb": s.get("fbv"),
+               "fs": s.get("fsv"), "base": None, "closes": None}
+        if vp == "d":
+            return cur
+        h = phs.get(sym)
+        if not h:  # mã mới niêm yết trong kỳ: không có gốc so sánh
+            return {**cur, "chg": None}
+        base = h["b"] * 1000
+        return {"chg": (s["price"] / base - 1) * 100 if s.get("price") else None,
+                "vol": h["vol"] + (s.get("vol") or 0), "val": h["val"] + (s.get("val") or 0),
+                "fb": h["fb"] + (s.get("fbv") or 0), "fs": h["fs"] + (s.get("fsv") or 0), "base": base,
+                "closes": h["closes"] + ([s["price"] / 1000] if s.get("price") else [])}
+
+    vp_note = None
+    if vp != "d":
+        bd = ph.get("base_day")
+        vp_note = (f"{vn_history.LABEL[vp]} · {ph['n'] + 1} phiên"
+                   + (f" · so với đóng cửa {bd[8:10]}/{bd[5:7]}/{bd[:4]}" if bd else ""))
+
+    # Bảng giá: rổ VN30, xếp theo giá trị khớp lệnh.
+    vn30_rows = [x for x in map(vn_row, groups.get("VN30", [])) if x]
+    for x in vn30_rows:
+        p = per(x["sym"])
+        x.update(chg=p["chg"], vol=p["vol"], val=p["val"], base=p["base"], pfb=p["fb"], pfs=p["fs"],
+                 closes=p["closes"])
+    board = sorted(vn30_rows, key=lambda x: (-(x["val"] or 0), x["sym"]))
+    for x in board:
+        x["spark"] = _pts(x["closes"]) if x["closes"] else spark(x["key"])
+        v = x["vol"] or 0
+        x["vol_str"] = (f"{v / 1e9:,.2f}B" if v >= 1e9 else f"{v / 1e6:,.1f}M" if v >= 1e6
+                        else f"{v / 1e3:,.0f}K")
+        s = q.get(x["key"], {})
+        fb, fs = x.pop("pfb"), x.pop("pfs")
+        room = s.get("room")
+        x.update(fb=fb, fs=fs, room=room, fb_str=_bilc(fb), fs_str=_bilc(fs),
+                 room_str="—" if room is None else "Hết" if room <= 0 else
+                 (f"{room / 1e6:,.0f}M" if room >= 1e8 else f"{room / 1e6:,.1f}M" if room >= 1e6
+                  else f"{room / 1e3:,.0f}K"))
+        net = None if fb is None and fs is None else (fb or 0) - (fs or 0)
+        x["fn_tip"] = (f"Khối ngoại {vn_history.LABEL[vp]}"
+                       + ("" if net is None else f" · ròng {_bil1(net, signed=True)} tỷ")
+                       + " · room còn " + ("—" if room is None else "hết" if room <= 0 else _shares(room) + " CP"))
+
+    hose_syms = groups.get("HOSE", [])
+    hose_per = {x: per(x) for x in hose_syms}
     vni = q.get("VNINDEX", {})
     bu, bf, bd = vni.get("adv") or 0, vni.get("flat") or 0, vni.get("dec") or 0
+    breadth_note = None
+    if vp != "d" or (vni.get("price") and vni.get("adv") is None):
+        # Theo kỳ, hoặc kết quả phiên dựng lại từ nến ngày (không có độ rộng của SSI): đếm từ các mã.
+        chgs = [c for c in (p["chg"] for p in hose_per.values()) if c is not None]
+        bu, bd = sum(c > 0 for c in chgs), sum(c < 0 for c in chgs)
+        bf = len(chgs) - bu - bd
+        breadth_note = (f"{vn_history.LABEL[vp]} · " if vp != "d" else "") + f"tính từ {len(chgs)} mã có số liệu"
     bt = (bu + bf + bd) or 1
     breadth = {"up": bu, "flat": bf, "down": bd, "upPct": f"{bu / bt * 100:.1f}%",
-               "flatPct": f"{bf / bt * 100:.1f}%", "downPct": f"{bd / bt * 100:.1f}%"}
+               "flatPct": f"{bf / bt * 100:.1f}%", "downPct": f"{bd / bt * 100:.1f}%", "note": breadth_note}
 
-    ex = [("HOSE", q.get("VNINDEX", {})), ("HNX", q.get("HNX", {})), ("UPCOM", q.get("UPCOM", {}))]
-    tot_val = sum(e.get("val") or 0 for _, e in ex)
-    tot_qty = sum(e.get("qty") or 0 for _, e in ex)
-    session_day = None
-    if vni.get("qt"):
-        session_day = datetime.fromisoformat(vni["qt"]).astimezone(_VN_TZ).strftime("%Y-%m-%d")
-    days = [d for d in market.get("vn_days", []) if session_day is None or d["d"] < session_day]
-    prev20 = [d["v"] for d in days[-20:]]
-    avg = sum(prev20) / len(prev20) if prev20 else None
-    delta = (tot_qty / avg - 1) * 100 if avg and tot_qty else None
-    bars_src = [d["v"] for d in days[-15:]] + ([tot_qty] if tot_qty else [])
+    ex = [("HOSE", "VNINDEX"), ("HNX", "HNX"), ("UPCOM", "UPCOM")]
+    ex_val = {n: (q.get(k, {}).get("val") or 0) + (ph["index"].get(k, {}).get("val", 0) if ph else 0)
+              for n, k in ex}
+    tot_val = sum(ex_val.values())
+    tot_qty = sum((q.get(k, {}).get("qty") or 0) + (ph["index"].get(k, {}).get("vol", 0) if ph else 0)
+                  for _, k in ex)
+    today_val = sum(q.get(k, {}).get("val") or 0 for _, k in ex)
+    if vp == "d":
+        session_day = None
+        if vni.get("qt"):
+            session_day = datetime.fromisoformat(vni["qt"]).astimezone(_VN_TZ).strftime("%Y-%m-%d")
+        days = [d for d in market.get("vn_days", []) if session_day is None or d["d"] < session_day]
+        prev20 = [d["v"] for d in days[-20:]]
+        avg = sum(prev20) / len(prev20) if prev20 else None
+        delta = (tot_qty / avg - 1) * 100 if avg and tot_qty else None
+        bars_src = [d["v"] for d in days[-15:]] + ([tot_qty] if tot_qty else [])
+        liq_sub = f"{tot_qty / 1e6:,.1f} triệu CP · TB{len(prev20)}: " + (f"{avg / 1e6:,.1f} triệu CP" if avg else "—")
+        delta_str = None if delta is None else f"{delta:+.1f}% KL so với TB{len(prev20)}"
+        bars_tip = "Khối lượng khớp lệnh các phiên gần nhất (cột cuối = phiên hiện tại)"
+    else:
+        n = ph["n"] + (1 if today_val else 0)
+        per_day = list(ph["days"]) + ([(vn_day, today_val)] if today_val else [])
+        if vp == "y":  # năm: gộp theo tháng
+            months: Dict[str, float] = {}
+            for d, v in per_day:
+                months[d[:7]] = months.get(d[:7], 0.0) + v
+            bars_src = list(months.values())
+            bars_tip = "Giá trị khớp lệnh 3 sàn theo từng tháng trong năm (cột cuối = tháng này)"
+        else:
+            bars_src = [v for _, v in per_day]
+            bars_tip = f"Giá trị khớp lệnh 3 sàn từng phiên {vn_history.LABEL[vp]} (cột cuối = phiên hiện tại)"
+        liq_sub = f"{tot_qty / 1e9:,.2f} tỷ CP · {n} phiên · TB {_bil(tot_val / n) if n else '—'}/phiên"
+        delta_str = None
+        delta = None
     bmax = max(bars_src) if bars_src else 1
     liquidity = {
-        "total": _bil(tot_val), "vol": f"{tot_qty / 1e6:,.1f} triệu CP",
-        "avg": f"{avg / 1e6:,.1f} triệu CP" if avg else "—", "n_avg": len(prev20),
-        "delta": None if delta is None else f"{delta:+.1f}% KL so với TB{len(prev20)}",
-        "delta_up": (delta or 0) >= 0,
-        "bars": [round(v / bmax * 100) for v in bars_src],
-        "split": [{"name": n, "val": _bil(e.get("val")),
-                   "pct": f"{(e.get('val') or 0) / tot_val * 100:.0f}%" if tot_val else "—"} for n, e in ex],
+        "total": _bil(tot_val), "sub": liq_sub, "delta": delta_str, "delta_up": (delta or 0) >= 0,
+        "bars": [round(v / bmax * 100) for v in bars_src], "bars_tip": bars_tip,
+        "title": "Thanh khoản phiên" if vp == "d" else f"Thanh khoản {vn_history.LABEL[vp]}",
+        "split": [{"name": n, "val": _bil(ex_val[n]),
+                   "pct": f"{ex_val[n] / tot_val * 100:.0f}%" if tot_val else "—"} for n, _ in ex],
     }
 
-    hose_q = [q.get(f"VN:{x}", {}) for x in groups.get("HOSE", [])]
+    hose_q = [q.get(f"VN:{x}", {}) for x in hose_syms]
     buy = sum((s.get("bu") or 0) * (s.get("avg") or 0) for s in hose_q)
     sell = sum((s.get("sd") or 0) * (s.get("avg") or 0) for s in hose_q)
-    fnet = sum((s.get("fbv") or 0) - (s.get("fsv") or 0) for s in hose_q)
+    fbuy = sum(p["fb"] or 0 for p in hose_per.values())
+    fsell = sum(p["fs"] or 0 for p in hose_per.values())
+    fnet = fbuy - fsell
     flow = {"buy": _bil(buy), "sell": _bil(sell),
             "buyPct": f"{buy / (buy + sell) * 100:.1f}%" if buy + sell else "50%",
             "sellPct": f"{sell / (buy + sell) * 100:.1f}%" if buy + sell else "50%",
-            "fnet": _bil(fnet, signed=True), "fnet_up": fnet >= 0, "has": bool(hose_q)}
+            "fnet": _bil(fnet, signed=True), "fnet_up": fnet >= 0, "has": bool(hose_q),
+            "note": None if vp == "d" else "mua / bán chủ động: chỉ có số liệu phiên hiện tại",
+            "fnet_label": "Khối ngoại ròng (HOSE)" if vp == "d" else f"Khối ngoại ròng {vn_history.LABEL[vp]} (HOSE)"}
+
+    # Giao dịch khối ngoại HOSE theo kỳ: tổng mua/bán + top mua ròng / bán ròng kèm room còn lại.
+    def frow(sym: str) -> dict:
+        s, p = q.get(f"VN:{sym}", {}), hose_per[sym]
+        net = (p["fb"] or 0) - (p["fs"] or 0)
+        room = s.get("room")
+        return {"sym": sym, "name": s.get("name", sym), "chg": p["chg"],
+                "buy": _bil1(p["fb"]), "sell": _bil1(p["fs"]), "net": _bil1(net, signed=True),
+                "net_up": net >= 0, "netv": net,
+                "room": "—" if room is None else ("Hết room" if room <= 0 else _shares(room)),
+                "room0": room is not None and room <= 0}
+
+    # Khẩu vị rủi ro toàn thị trường theo kỳ (market_risk: 6 thành phần, thang 0–100).
+    try:
+        mrisk = market_risk.view(period, vn_day, q, hose_syms, vn_open)
+    except Exception as e:  # không để lỗi chỉ số làm hỏng cả trang
+        print(f"[market_risk] {e!r}")
+        mrisk = None
+
+    frows = [frow(x) for x in hose_syms if (hose_per[x]["fb"] or 0) or (hose_per[x]["fs"] or 0)]
+    frows.sort(key=lambda r: r["netv"])
+    foreign = {"buy": _bil(fbuy), "sell": _bil(fsell), "net": _bil(fnet, signed=True),
+               "net_up": fbuy >= fsell, "n": len(frows),
+               "buyPct": f"{fbuy / (fbuy + fsell) * 100:.1f}%" if fbuy + fsell else "50%",
+               "sellPct": f"{fsell / (fbuy + fsell) * 100:.1f}%" if fbuy + fsell else "50%",
+               "top_buy": [r for r in reversed(frows) if r["netv"] > 0][:10],
+               "top_sell": [r for r in frows if r["netv"] < 0][:10]}
 
     # ---------------- Vàng, dầu, crypto ----------------
     caps = market.get("caps", {})
@@ -494,7 +625,9 @@ def build(results: List[dict], news: Dict[str, dict], tone: Optional[dict],
         "week_title": week_title, "week_range": week_range, "week_note": week_note,
         "week_intl": (wa.get("intl") or [])[:6],
         "tone_effects": market_effects(_lean(tone)),
-        "board": board, "breadth": breadth, "liquidity": liquidity, "flow": flow,
+        "board": board, "vn_session": vn_session, "vn_prev": live.prev_session_day(), "breadth": breadth, "liquidity": liquidity, "flow": flow,
+        "foreign": foreign, "vp": vp, "vp_note": vp_note, "mrisk": mrisk,
+        "vp_wait": period != "d" and vp == "d",  # chọn kỳ nhưng lịch sử chưa tải xong
         "stock_news": stock_news, "commod_news": commod_news, "fx_news": fx_news,
         "btc": btc_hero, "crypto": crypto, "commod": commod, "fx": fx,
         "bank_ts": market.get("bank_ts"), "tone": tone,

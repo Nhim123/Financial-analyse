@@ -208,6 +208,11 @@ def _item(sym: str, sp: dict, q: dict, old: dict) -> dict:
     }
 
 
+def _dollar_vol(x: dict) -> Optional[float]:
+    """Giá trị giao dịch phiên gần nhất (USD) = giá × khối lượng."""
+    return x["price"] * x["vol"] if x.get("price") and x.get("vol") else None
+
+
 def _quadrant(trend: float, momentum: float) -> str:
     if trend >= 0:
         return "leading" if momentum >= 0 else "weakening"
@@ -288,8 +293,8 @@ def refresh() -> None:
 
     members = {}
     for etf, syms in MEMBERS.items():
-        ms = [{k: all_stocks[s][k] for k in ("sym", "name", "price", "sctr", "mcap", "perf")}
-              for s in syms if s in all_stocks]
+        ms = [{**{k: all_stocks[s][k] for k in ("sym", "name", "price", "sctr", "mcap", "perf")},
+               "dv": _dollar_vol(all_stocks[s])} for s in syms if s in all_stocks]
         members[etf] = ms or old_members.get(etf, [])
     last_t = max((x.pop("_t", None) or 0 for x in sectors), default=0) or None
     for x in all_stocks.values():
@@ -299,7 +304,11 @@ def refresh() -> None:
     asof = (datetime.fromtimestamp(last_t + gmtoff, timezone.utc).strftime("%d/%m/%Y %H:%M") + " giờ New York"
             if last_t else None)
     summary = _evaluate(sectors)
+    # Thanh khoản trung bình toàn bộ cổ phiếu đang theo dõi (giá × KL phiên gần nhất, USD):
+    # heatmap cổ phiếu chỉ hiện mã có thanh khoản từ mức này trở lên.
+    dvs = [v for v in map(_dollar_vol, all_stocks.values()) if v]
     data = {"sectors": sectors, "members": members, "summary": summary,
+            "avg_dv": sum(dvs) / len(dvs) if dvs else None,
             "asof": asof, "lastdate": _iso(last_t), "fetched": now_iso(),
             "source": "Yahoo Finance", "mcap_ok": bool(quotes)}
     with _lock:

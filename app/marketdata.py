@@ -18,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from typing import Deque, Dict, List, Optional
 
-from . import econ_events, live, notifier, storage
+from . import econ_events, live, notifier, storage, vn_history
 from .collectors.http import get_client, now_iso
 from .config import CRYPTO, EXTRA_CRYPTO, VN_INDICES, VN_SECTORS
 from .enrich import translate_vi
@@ -328,13 +328,11 @@ def _intraday(client, symbol: str) -> List[float]:
 
 
 def _vn_sparks(client) -> None:
-    """Sparkline trong phiên: 5 chỉ số sàn + các mã đang hiển thị (thanh khoản lớn nhất HOSE,
+    """Sparkline trong phiên: 5 chỉ số sàn + các mã đang hiển thị (bảng giá VN30,
     tăng/giảm mạnh nhất VN30 & HNX30)."""
     q, groups = live.quotes(), live.groups()
     targets = {key: ssi for key, _, ssi in VN_INDICES}
-    hose = sorted((s for s in groups.get("HOSE", []) if f"VN:{s}" in q),
-                  key=lambda s: -(q[f"VN:{s}"].get("val") or 0))
-    picks = set(hose[:16])
+    picks = set(groups.get("VN30", []))  # bảng giá VN30
     for g in ("VN30", "HNX30"):
         rows = sorted((s for s in groups.get(g, []) if q.get(f"VN:{s}", {}).get("chg") is not None),
                       key=lambda s: q[f"VN:{s}"]["chg"])
@@ -372,6 +370,7 @@ _PARTS = [  # (tên, hàm, chu kỳ trong phiên VN (giây), chu kỳ ngoài phi
     ("crypto_sparks", _crypto_sparks, 300, 300),
     ("vn_days", _vn_days, 1800, 3600),
     ("sector_hist", _sector_hist, 3600, 3600),
+    ("vn_hist", vn_history.refresh, 1800, 1800),  # lịch sử HOSE theo kỳ, tự bỏ qua nếu đã lấy hôm nay
     ("vn_sparks", _vn_sparks, 300, 3600),
 ]
 
