@@ -13,7 +13,7 @@ from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from fastapi.templating import Jinja2Templates
 from starlette.requests import Request
 
-from . import (homepage, live, marketdata, news_service, notifier, recap, risk, storage, telegram_bot,
+from . import (fedwatch, homepage, live, marketdata, news_service, notifier, recap, risk, storage, telegram_bot,
                margin_rates, portfolio, trades, us_market, vn_history, week_ahead)
 from .config import (COLLECT_INTERVAL_SECONDS, LIVE_INTERVAL_SECONDS, MARKET_INTERVAL_SECONDS,
                      NEWS_SOURCES, SOURCES, TELEGRAM_BATCH_MINUTES, TELEGRAM_DIGEST_HOURS, TELEGRAM_ENABLED,
@@ -54,6 +54,9 @@ async def lifespan(app: FastAPI):
     # Tỷ lệ margin trực tiếp từ Binance (funding mỗi phút, lãi vay margin mỗi 10 phút — tự giãn trong module).
     scheduler.add_job(margin_rates.refresh, "interval", seconds=60, id="margin_rates", max_instances=1,
                       coalesce=True, next_run_time=datetime.now(timezone.utc))
+    # Kỳ vọng lãi suất Fed (phương pháp CME FedWatch từ hợp đồng tương lai ZQ): ngay ở nền rồi mỗi 15 phút.
+    scheduler.add_job(fedwatch.refresh, "interval", minutes=15, id="fedwatch", max_instances=1, coalesce=True,
+                      next_run_time=datetime.now(timezone.utc) + timedelta(seconds=20))
     # Danh mục: lưu NAV mỗi 30 phút (ghi đè trong ngày -> mỗi ngày giữ giá trị cuối cùng).
     scheduler.add_job(portfolio.snapshot_nav, "interval", minutes=30, id="portfolio_nav", max_instances=1,
                       coalesce=True, next_run_time=datetime.now(timezone.utc) + timedelta(minutes=2))
@@ -152,6 +155,18 @@ def _vn_period(request: Request) -> str:
     """Kỳ xem màn Cổ phiếu Việt Nam (cookie vnp do giao diện ghi): d / w / m / y."""
     p = request.cookies.get("vnp", "d")
     return p if p in ("d", "w", "m", "y") else "d"
+
+
+@app.get("/api/fedwatch")
+def fedwatch_data():
+    """Xác suất biên lãi suất Fed sau từng cuộc họp FOMC sắp tới (tính theo phương pháp CME FedWatch)."""
+    return fedwatch.snapshot()
+
+
+@app.get("/api/candles")
+def candles_data():
+    """Nến ngày (30 phiên) cho các ô chỉ số ở Tổng quan; nến hôm nay ghép giá trực tiếp."""
+    return marketdata.candles(homepage.CARD_KEYS)
 
 
 @app.get("/api/vn-sectors")

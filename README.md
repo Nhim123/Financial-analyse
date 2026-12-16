@@ -59,9 +59,16 @@ Sau khi chạy (cách nào cũng được), mở trình duyệt: **http://localh
 - **Giao diện duy nhất: trang chủ `/`** — "Trung tâm tin tức & cảnh báo" theo thiết kế màn 2A
   (`docs/design/`), trải kín màn hình, **4 tab** (nhớ tab đang xem; đường dẫn `#tong-quan`,
   `#co-phieu`, `#hang-hoa`, `#fx`):
-  - **Tổng quan** — 6 thẻ (VN-Index, VN30, HNX-Index, S&P 500, BTC, Vàng SJC), **tin tức theo
+  - **Tổng quan** — 6 thẻ (VN-Index, VN30, HNX-Index, S&P 500, BTC, Vàng SJC) kèm **nến ngày nhỏ 30 phiên**
+    (SSI / Yahoo / Binance; vàng SJC tự ghi nến từ giá trực tiếp; nến hôm nay chạy theo giá, rê chuột xem
+    mở / cao / thấp / đóng), **Lãi suất Fed · kỳ vọng thị trường** (xác suất biên lãi suất sau từng kỳ họp
+    FOMC, đường lãi suất kỳ vọng, Hawkish/Dovish — tự tính theo phương pháp CME FedWatch từ hợp đồng tương lai
+    Fed Funds 30 ngày ZQ qua Yahoo, EFFR của NY Fed, lịch họp của Fed; trang CME cấm lấy dữ liệu tự động nên
+    chỉ đặt link sang), **tin tức theo
     4 lĩnh vực** (Chứng khoán thế giới · Vàng & Dầu · Tiền mã hoá · CK Việt Nam — mỗi nhóm 3 tin mới
-    nhất kèm nhãn Dovish/Hawkish của nhóm, nút **"Xem thêm"** mở trang tin riêng của lĩnh vực),
+    nhất kèm nhãn Dovish/Hawkish của nhóm, nút **"Xem thêm"** mở trang tin riêng của lĩnh vực; **bấm vào tin mở pop-up** xem tiêu đề dịch +
+    tiêu đề gốc, tóm tắt, mức ảnh hưởng, Dovish/Hawkish và tác động ước tính lên từng thị trường, nút "Đọc bài gốc" —
+    Ctrl/⌘-click hoặc chuột giữa vẫn mở thẳng bài gốc ở tab mới; trang tin lĩnh vực cũng vậy),
     Tăng/Giảm mạnh nhất (Thế giới · VN30 · HNX30, nút xem bảng xếp hạng đầy đủ), cảnh báo quan
     trọng, heatmap 12 chỉ số ngành HOSE (chọn kỳ **Ngày / Tuần / Tháng / Năm**: % so với tham chiếu, hoặc so với đóng cửa phiên cuối trước đầu tuần / tháng / năm — cập nhật theo giá trực tiếp), lịch sự kiện kinh tế trong tuần.
   - **Trang tin theo lĩnh vực** (`#tin-the-gioi`, `#tin-hang-hoa`, `#tin-crypto`, `#tin-viet-nam`) —
@@ -100,7 +107,11 @@ Sau khi chạy (cách nào cũng được), mở trình duyệt: **http://localh
     thực hiện, cổ tức, lãi/lỗ hôm nay, tỷ trọng và phân bổ theo loại tài sản; định giá theo giá trực tiếp
     (cổ phiếu VN, vàng, dầu, crypto…), tài sản ngoài danh sách (chứng chỉ quỹ, trái phiếu, tiết kiệm…) cập nhật
     giá tay. NAV / chứng chỉ quỹ (nạp/rút không làm méo hiệu suất) và biểu đồ so với VN-Index / BTC… — NAV
-    lưu tự động mỗi ngày. Xoá giao dịch nhập sai là số liệu tự tính lại. Telegram: `/danhmuc`.
+    lưu tự động mỗi ngày. Xoá giao dịch nhập sai là số liệu tự tính lại. 
+    **Đánh giá danh mục**: biểu đồ radar so sánh các quỹ theo 6 tiêu chí (hiệu suất, vượt chỉ số, ổn định,
+    chống sụt giảm, đa dạng hoá, chọn mã · điểm 0–100), bảng chỉ số (biến động năm hoá, sụt giảm tối đa,
+    lợi nhuận / biến động, beta, số mã hiệu dụng, tỷ trọng mã lớn nhất…), nhận xét mô tả, biểu đồ đóng góp
+    lãi/lỗ theo mã và sụt giảm từ đỉnh. Telegram: `/danhmuc`.
   - **Giá vàng, dầu, crypto** — Bitcoin (biểu đồ 24h, vốn hoá), 8 đồng tiền mã hoá, vàng SJC /
     thế giới, dầu WTI / Brent, bạc, đồng, khí tự nhiên, cà phê.
   - **FX** — 8 cặp tiền kèm giá mua/bán Vietcombank, chỉ số Dovish/Hawkish, tin ngoại hối.
@@ -155,9 +166,10 @@ Sau khi chạy (cách nào cũng được), mở trình duyệt: **http://localh
   - Ô tìm kiếm trên thanh công cụ lọc nhanh mã/tên. Nút **⛶** vào chế độ toàn màn hình;
     trên điện thoại các vùng tự xếp 1–2 cột.
 - **Thời gian thực** (không cần tải lại trang, không có nút cập nhật thủ công):
-  - **Chứng khoán Việt Nam trong giờ khớp lệnh** (9:00–11:30, 13:00–14:45) có nhịp riêng: giá VN30,
-    HNX30 và chỉ số sàn mỗi 5 giây (`VN_LIVE_INTERVAL_SECONDS`); bảng giá toàn sàn HOSE (khối lượng,
-    độ rộng, thanh khoản, dòng tiền, khối ngoại) và chỉ số ngành mỗi 15 giây (`VN_BOARD_INTERVAL_SECONDS`).
+  - **Chứng khoán Việt Nam trong giờ khớp lệnh** (9:00–11:30, 13:00–14:45) có nhịp riêng: giá toàn sàn
+    HOSE (gồm VN30; kèm khối lượng, độ rộng, thanh khoản, dòng tiền, khối ngoại), HNX30 và chỉ số sàn mỗi
+    3 giây (`VN_LIVE_INTERVAL_SECONDS`) — lệch so với bảng giá SSI iBoard chỉ vài giây; chỉ số ngành và
+    danh sách rổ VN30 mỗi 15 giây (`VN_BOARD_INTERVAL_SECONDS`).
     Tab Cổ phiếu / Tổng quan tự làm mới bảng giá, độ rộng, thanh khoản, top tăng/giảm mỗi ~10 giây
     (chỉ khi đang mở tab đó). Nghỉ trưa / sau ATC: mỗi phút; ngoài giờ: mỗi 10 phút.
   - **Giá trực tiếp** lấy mỗi 15 giây (`LIVE_INTERVAL_SECONDS`) từ Binance (crypto), CNBC
@@ -288,6 +300,7 @@ app/
   levels.py          # gợi ý cắt lỗ / chốt lời tham chiếu (ATR, hỗ trợ/kháng cự, R, Chandelier)
   telegram_bot.py    # nhận lệnh /danhgia, /vaolenh, /lenhmo, /dong qua Telegram
   recap.py           # tóm tắt tin ngày hôm qua, gửi Telegram 7:00 mỗi sáng
+  fedwatch.py        # kỳ vọng lãi suất Fed theo phương pháp CME FedWatch (ZQ futures, EFFR, lịch FOMC)
   portfolio.py       # quản lý quỹ / danh mục nhập tay: giao dịch, giá vốn, NAV/ccq, lịch sử NAV
   week_ahead.py      # lịch tuần tới + diễn biến quốc tế, gửi Telegram tối Chủ nhật, lệnh /lichtuan
   margin_rates.py    # funding Binance Futures + lãi vay Binance Margin trực tiếp (Cài đặt quản lý vốn)

@@ -8,6 +8,8 @@
   trong phiên (SSI nến 15 phút); các mã còn lại lấy mẫu giá trực tiếp mỗi chu kỳ.
 - Khối lượng khớp lệnh các phiên gần nhất (SSI nến ngày) để so với trung bình 20 phiên.
 - Giá đóng cửa gốc của chỉ số ngành đầu tuần / tháng / năm (SSI nến ngày) cho heatmap theo kỳ.
+- Nến ngày (30 phiên) cho các ô chỉ số ở Tổng quan: VN-Index / VN30 / HNX (SSI), S&P 500 (Yahoo), BTC
+  (Binance); vàng SJC không có nguồn lịch sử nên tự ghi nến ngày từ giá trực tiếp (bảng kv).
 Mỗi phần lỗi độc lập: phần nào lỗi thì giữ dữ liệu cũ của phần đó.
 """
 import json
@@ -30,7 +32,7 @@ _COINS = CRYPTO + EXTRA_CRYPTO
 
 _lock = threading.Lock()
 _data: dict = {"bank": {}, "bank_ts": None, "calendar": [], "caps": {}, "spark": {},
-               "btc": [], "vn_days": [], "sector_base": {}, "errors": {}}
+               "btc": [], "vn_days": [], "sector_base": {}, "candles": {}, "errors": {}}
 _samples: Dict[str, Deque[float]] = {}
 _last: Dict[str, float] = {}
 _SAMPLE_LEN = 48  # 48 mẫu × 5 phút = 4 giờ
@@ -352,6 +354,120 @@ def _vn_sparks(client) -> None:
         _data["spark"].update(spark)
 
 
+_CANDLE_N = 30
+_SJC_KV = "ohlc:SJC"
+
+
+def _bar(d: str, o, h, l, c) -> Optional[dict]:
+    o, h, l, c = (_num(x) for x in (o, h, l, c))
+    c = c if c is not None else o
+    if None in (o, c):
+        return None
+    h = max(x for x in (h, o, c) if x is not None)
+    l = min(x for x in (l, o, c) if x is not None)
+    return {"d": d, "o": o, "h": h, "l": l, "c": c}
+
+
+def _candles(client) -> None:
+    """Nến ngày 30 phiên gần nhất cho các ô chỉ số ở Tổng quan."""
+    def ssi(sym):
+        d = _ssi_chart(client, sym, "1D", 60)
+        return [_bar(datetime.fromtimestamp(t, _VN_TZ).strftime("%Y-%m-%d"), o, h, l, c)
+                for t, o, h, l, c in zip(d.get("t", []), d.get("o", []), d.get("h", []), d.get("l", []), d.get("c", []))]
+
+    def yahoo(sym):
+        r = client.get(f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}?range=3mo&interval=1d")
+        r.raise_for_status()
+        res = r.json()["chart"]["result"][0]
+        q = res["indicators"]["quote"][0]
+        meta = res.get("meta") or {}
+        off = meta.get("gmtoffset") or 0
+        closes = list(q["close"])
+        if closes and closes[-1] is None:   # phiên cuối Yahoo chưa chốt close -> giá thị trường hiện tại
+            closes[-1] = meta.get("regularMarketPrice")
+        return [_bar(datetime.fromtimestamp(t + off, timezone.utc).strftime("%Y-%m-%d"), o, h, l, c)
+                for t, o, h, l, c in zip(res["timestamp"], q["open"], q["high"], q["low"], closes)]
+
+    def binance(sym):
+        r = client.get(f"https://api.binance.com/api/v3/klines?symbol={sym}&interval=1d&limit={_CANDLE_N}")
+        r.raise_for_status()
+        return [_bar(datetime.fromtimestamp(k[0] / 1000, timezone.utc).strftime("%Y-%m-%d"), k[1], k[2], k[3], k[4])
+                for k in r.json()]
+
+    jobs = {"VNINDEX": (ssi, "VNINDEX"), "VN30": (ssi, "VN30"), "HNX": (ssi, "HNXINDEX"),
+            "SPX": (yahoo, "%5EGSPC"), "BTC": (binance, "BTCUSDT")}
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        futs = {k: pool.submit(fn, arg) for k, (fn, arg) in jobs.items()}
+    out = {}
+    for k, f in futs.items():
+        try:
+            bars = [b for b in f.result() if b]
+            if bars:
+                out[k] = bars[-_CANDLE_N:]
+        except Exception:  # noqa: BLE001 — mã lỗi thì giữ nến cũ
+            pass
+    if not out:
+        raise RuntimeError("không lấy được nến ngày")
+    with _lock:
+        _data["candles"].update(out)
+
+
+def _record_sjc() -> None:
+    """Vàng SJC không có lịch sử nến: tự ghi OHLC theo ngày (giờ VN) từ giá trực tiếp."""
+    p = (live.quotes().get("SJC") or {}).get("price")
+    if not p:
+        return
+    try:
+        bars = json.loads(storage.kv_get(_SJC_KV) or "[]")
+    except ValueError:
+        bars = []
+    today = _vn_today()
+    if bars and bars[-1]["d"] == today:
+        b = bars[-1]
+        if b["c"] == p and b["l"] <= p <= b["h"]:
+            return
+        b.update(h=max(b["h"], p), l=min(b["l"], p), c=p)
+    else:
+        bars.append({"d": today, "o": bars[-1]["c"] if bars else p, "h": p, "l": p, "c": p})
+        bars[-1]["h"] = max(bars[-1]["h"], bars[-1]["o"])
+        bars[-1]["l"] = min(bars[-1]["l"], bars[-1]["o"])
+    storage.kv_set(_SJC_KV, json.dumps(bars[-60:]))
+
+
+def _asset_today(key: str) -> str:
+    now = datetime.now(timezone.utc)
+    if key == "BTC":
+        return now.strftime("%Y-%m-%d")              # nến ngày Binance theo UTC
+    if key == "SPX":                                  # giờ New York (EST/EDT gần đúng theo tháng)
+        return (now + timedelta(hours=-4 if 4 <= now.month <= 10 else -5)).strftime("%Y-%m-%d")
+    return now.astimezone(_VN_TZ).strftime("%Y-%m-%d")
+
+
+def candles(keys: List[str]) -> Dict[str, List[dict]]:
+    """Nến ngày + nến hôm nay ghép giá trực tiếp; nến cuối có "live": True thì giao diện cập nhật theo từng tick."""
+    with _lock:
+        src = {k: [dict(b) for b in v] for k, v in _data["candles"].items()}
+    try:
+        src["SJC"] = json.loads(storage.kv_get(_SJC_KV) or "[]")
+    except ValueError:
+        pass
+    q, out = live.quotes(), {}
+    for k in keys:
+        bars = (src.get(k) or [])[-_CANDLE_N:]
+        s = q.get(k) or {}
+        p, today = s.get("price"), _asset_today(k)
+        if bars and p:
+            last = bars[-1]
+            if last["d"] == today:
+                last.update(c=p, h=max(last["h"], p), l=min(last["l"], p), live=True)
+            elif last["d"] < today and s.get("live"):
+                bars = (bars + [{"d": today, "o": last["c"], "h": max(last["c"], p), "l": min(last["c"], p),
+                                 "c": p, "live": True}])[-_CANDLE_N:]
+        if bars:
+            out[k] = bars
+    return out
+
+
 def _sample() -> None:
     """Lấy mẫu giá trực tiếp các mã không có nguồn lịch sử riêng (hàng hoá, tỷ giá, vàng SJC…)."""
     for k, q in live.quotes().items():
@@ -372,6 +488,7 @@ _PARTS = [  # (tên, hàm, chu kỳ trong phiên VN (giây), chu kỳ ngoài phi
     ("sector_hist", _sector_hist, 3600, 3600),
     ("vn_hist", vn_history.refresh, 1800, 1800),  # lịch sử HOSE theo kỳ, tự bỏ qua nếu đã lấy hôm nay
     ("vn_sparks", _vn_sparks, 300, 3600),
+    ("candles", _candles, 600, 1800),
 ]
 
 
@@ -388,6 +505,10 @@ def refresh() -> None:
             except Exception as e:  # noqa: BLE001
                 errors[name] = f"{type(e).__name__}: {str(e)[:80]}"
     _sample()
+    try:
+        _record_sjc()
+    except Exception as e:  # noqa: BLE001
+        errors["sjc_ohlc"] = f"{type(e).__name__}: {str(e)[:80]}"
     with _lock:
         _data["errors"] = errors
 

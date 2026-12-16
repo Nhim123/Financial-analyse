@@ -11,6 +11,7 @@
 - Lịch sử NAV lưu mỗi ngày (bảng pf_nav) kèm chỉ số tham chiếu (VN-Index cho quỹ VND, BTC cho quỹ USD).
 Giá giao dịch nhập theo đơn vị hiển thị như phần đánh giá lệnh (cổ phiếu VN: nghìn ₫, SJC: triệu ₫/lượng…).
 """
+import math
 import re
 from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional, Tuple
@@ -231,6 +232,15 @@ def _value(f: dict, st: dict, q: dict, manual: Dict[str, float]) -> dict:
                      "pnl_pct": (value / h["cost"] - 1) * 100 if h["cost"] > 0 else None,
                      "realized": h["realized"], "div": h["div"], "day": dchg})
     nav = st["cash"] + mv
+    open_pnl = {r["key"]: r["pnl"] for r in rows}
+    contrib = []
+    for h in st["hold"].values():
+        unr = open_pnl.get(h["key"], 0.0)
+        tot = unr + h["realized"] + h["div"]
+        if abs(tot) > 1e-9 or h["key"] in open_pnl:
+            contrib.append({"symbol": h["symbol"], "cls": h["cls"], "unreal": unr, "realized": h["realized"],
+                            "div": h["div"], "total": tot, "open": h["key"] in open_pnl})
+    contrib.sort(key=lambda c: -c["total"])
     for r in rows:
         r["weight"] = r["value"] / nav * 100 if nav > 0 else None
     rows.sort(key=lambda r: -r["value"])
@@ -241,7 +251,8 @@ def _value(f: dict, st: dict, q: dict, manual: Dict[str, float]) -> dict:
             "unit_ret": (unit_px / _START_UNIT[fccy] - 1) * 100 if st["units"] > 1e-9 else None,
             "unreal": unreal, "realized": st["realized"], "dividends": st["dividends"], "fees": st["fees"],
             "income": st["income"], "day": day_pnl,
-            "day_pct": day_pnl / (nav - day_pnl) * 100 if nav - day_pnl > 0 else None, "holdings": rows}
+            "day_pct": day_pnl / (nav - day_pnl) * 100 if nav - day_pnl > 0 else None, "holdings": rows,
+            "contrib": contrib}
 
 
 def state(fid: int, q: Optional[dict] = None) -> Optional[dict]:
@@ -381,6 +392,66 @@ def _alloc(rows: List[dict], cash: float, nav: float) -> List[dict]:
             for k, v in sorted(by.items(), key=lambda x: -x[1])]
 
 
+def _clamp(v: float) -> float:
+    return max(0.0, min(100.0, v))
+
+
+def evaluate(s: dict, hist: List[dict], bench_ret: Optional[float]) -> dict:
+    """Chỉ số đánh giá danh mục (mô tả dữ liệu quá khứ, không phải khuyến nghị).
+
+    Chuỗi NAV/ccq theo ngày -> lợi nhuận, biến động năm hoá, sụt giảm tối đa, tỷ số lợi nhuận/biến động, beta;
+    tỷ trọng nắm giữ -> mức tập trung (số mã hiệu dụng = 1/HHI); giá trị đang lãi -> chất lượng chọn mã.
+    Điểm 0–100 cho biểu đồ radar; None = chưa đủ dữ liệu.
+    """
+    u = [h["units"] and h["nav"] / h["units"] for h in hist]
+    pts = [(h["day"], x, h.get("bench")) for h, x in zip(hist, u) if x]
+    ret = (pts[-1][1] / pts[0][1] - 1) * 100 if len(pts) >= 2 else s.get("unit_ret")
+    rets = [b[1] / a[1] - 1 for a, b in zip(pts, pts[1:])]
+    vol = None
+    if len(rets) >= 5:
+        m = sum(rets) / len(rets)
+        vol = math.sqrt(sum((r - m) ** 2 for r in rets) / (len(rets) - 1) * 252) * 100
+    mdd, peak, dd_now = 0.0, None, 0.0
+    for _, x, _ in pts:
+        peak = x if peak is None or x > peak else peak
+        dd_now = (x / peak - 1) * 100
+        mdd = min(mdd, dd_now)
+    beta = None
+    pairs = [(b[1] / a[1] - 1, b[2] / a[2] - 1) for a, b in zip(pts, pts[1:]) if a[2] and b[2]]
+    if len(pairs) >= 10:
+        mx = sum(p[1] for p in pairs) / len(pairs)
+        var = sum((p[1] - mx) ** 2 for p in pairs)
+        if var > 0:
+            my = sum(p[0] for p in pairs) / len(pairs)
+            beta = sum((p[0] - my) * (p[1] - mx) for p in pairs) / var
+    days = 0
+    if len(pts) >= 2:
+        days = (datetime.fromisoformat(pts[-1][0]) - datetime.fromisoformat(pts[0][0])).days
+    ann = ((1 + ret / 100) ** (365 / days) - 1) * 100 if ret is not None and days >= 90 and ret > -100 else None
+    ratio = (ann if ann is not None else ret) / vol if vol and ret is not None else None
+    hs = [h for h in s["holdings"] if h["value"] > 0]
+    mv = sum(h["value"] for h in hs)
+    hhi = sum((h["value"] / mv) ** 2 for h in hs) if mv > 0 else None
+    eff_n = 1 / hhi if hhi else None
+    top = max((h["weight"] or 0) for h in hs) if hs else None
+    top3 = sum(sorted(((h["weight"] or 0) for h in hs), reverse=True)[:3]) if hs else None
+    win_val = sum(h["value"] for h in hs if h["pnl"] > 0)
+    win = win_val / mv * 100 if mv > 0 else None
+    cash_pct = s["cash"] / s["nav"] * 100 if s["nav"] > 0 else None
+    alpha = ret - bench_ret if ret is not None and bench_ret is not None else None
+    scores = {
+        "perf": _clamp(50 + 2.5 * s["pnl_pct"]) if s.get("pnl_pct") is not None else None,
+        "alpha": _clamp(50 + 5 * alpha) if alpha is not None else None,
+        "stable": _clamp(100 - 2 * vol) if vol is not None else None,
+        "dd": _clamp(100 + 3 * mdd) if len(pts) >= 2 else None,
+        "div": _clamp((eff_n - 1) / 9 * 100) if eff_n else None,
+        "pick": win,
+    }
+    return {"ret": ret, "ann": ann, "vol": vol, "mdd": mdd if len(pts) >= 2 else None, "dd_now": dd_now if pts else None,
+            "ratio": ratio, "beta": beta, "alpha": alpha, "eff_n": eff_n, "n": len(hs), "top": top, "top3": top3,
+            "win": win, "cash_pct": cash_pct, "days": days, "obs": len(pts), "scores": scores}
+
+
 def overview() -> dict:
     """Tổng quan mọi quỹ (quy đổi VND) + chi tiết từng quỹ."""
     q = live.quotes()
@@ -400,7 +471,7 @@ def overview() -> dict:
             b1 = (q.get(f["bench"]) or {}).get("price")
             bench_ret = (b1 / b0 - 1) * 100 if b0 and b1 else None
         txs = transactions(f["id"])
-        out.append({**s, "alloc": _alloc(s["holdings"], s["cash"], s["nav"]), "to_vnd": to_vnd,
+        out.append({**s, "eval": evaluate(s, hist, bench_ret), "alloc": _alloc(s["holdings"], s["cash"], s["nav"]), "to_vnd": to_vnd,
                     "bench_name": BENCH_NAMES.get(f.get("bench") or "", f.get("bench")), "bench_ret": bench_ret,
                     "since": hist[0]["day"] if hist else None,
                     "history": [{"d": h["day"], "nav": h["nav"], "inv": h["invested"],

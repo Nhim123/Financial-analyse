@@ -120,8 +120,9 @@ def _fetch_cnbc(client) -> Dict[str, dict]:
 # ---------------------------------------------------------------------------
 # Chứng khoán Việt Nam (SSI iBoard, không cần key). Giá cổ phiếu tính bằng VND.
 # Job riêng refresh_vn(), tách khỏi vòng giá thế giới, chạy mỗi VN_LIVE_INTERVAL_SECONDS:
-# - Trong giờ khớp lệnh: nhanh (VN30, HNX30 + 5 chỉ số sàn) mỗi VN_LIVE_INTERVAL_SECONDS,
-#   chậm (toàn bộ mã HOSE: bảng giá, KL, dòng tiền, khối ngoại + chỉ số ngành) mỗi VN_BOARD_INTERVAL_SECONDS.
+# - Trong giờ khớp lệnh: nhanh (toàn bộ mã HOSE — gồm cả VN30 — giá, KL, dòng tiền, khối ngoại; HNX30;
+#   5 chỉ số sàn) mỗi VN_LIVE_INTERVAL_SECONDS, để giá khớp với bảng giá SSI iBoard chỉ trễ vài giây;
+#   chậm (chỉ số ngành + danh sách rổ VN30) mỗi VN_BOARD_INTERVAL_SECONDS.
 # - Nghỉ trưa / sau ATC (vẫn trong phiên, giá gần như đứng): mọi phần mỗi phút.
 # - Ngoài giờ giao dịch: mỗi 10 phút. Lỗi SSI -> tạm nghỉ để không dồn request.
 # ---------------------------------------------------------------------------
@@ -381,10 +382,12 @@ def _vn_index(d: dict, session: bool) -> Optional[dict]:
 
 def _fetch_vn(client, slow: bool) -> Tuple[Dict[str, dict], Dict[str, List[str]]]:
     session = vn_session_open()
-    jobs = {f"group:{g}": f"/stock/group/{g}" for g in VN_GROUPS}
+    # Rổ VN30 nằm trọn trong HOSE -> nhịp nhanh chỉ cần cả sàn HOSE + HNX30; danh sách rổ VN30 lấy ở nhịp chậm.
+    jobs = {"exchange:HOSE": "/stock/exchange/hose", "group:HNX30": "/stock/group/HNX30"}
+    if slow or not _groups.get("VN30"):
+        jobs["group:VN30"] = "/stock/group/VN30"
     jobs.update({f"index:{key}": f"/exchange-index/{ssi}" for key, _, ssi in VN_INDICES})
     if slow:
-        jobs["exchange:HOSE"] = "/stock/exchange/hose"
         jobs.update({f"index:SEC:{code}": f"/exchange-index/{code}" for code, _ in VN_SECTORS})
     with ThreadPoolExecutor(max_workers=min(len(jobs), 10)) as pool:
         futures = {name: pool.submit(_ssi, client, path) for name, path in jobs.items()}

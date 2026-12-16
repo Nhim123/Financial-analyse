@@ -119,6 +119,16 @@
   .icard .nm { font:600 12px/1 'IBM Plex Sans'; color:var(--ink); white-space:nowrap; }
   .icard .js-p { font:600 11px/1 'IBM Plex Mono'; white-space:nowrap; }
   .icard .js-v { font:600 18px/1 'IBM Plex Mono'; color:var(--ink); }
+  .icard { position:relative; }
+  .icdl { height:38px; margin-top:2px; cursor:crosshair; }
+  .icdl svg { display:block; width:100%; height:38px; overflow:visible; }
+  .icdl:empty { display:none; }
+  .icnote { font:400 10.5px/1.3 'IBM Plex Sans'; color:var(--faint); padding-top:8px; cursor:default; }
+  .ictip { position:absolute; left:0; min-width:100%; width:max-content; white-space:nowrap; box-sizing:border-box; bottom:calc(100% + 6px); z-index:20; pointer-events:none;
+    background:#1d2521; color:#fff; border-radius:8px; padding:6px 9px; font:500 11px/1.45 'IBM Plex Mono'; box-shadow:0 6px 18px rgba(0,0,0,.18); }
+  .ictip b { font-family:'IBM Plex Sans'; font-weight:600; }
+  .ictip .u { color:#5fd39b; } .ictip .d { color:#ff8a94; }
+  .ictip[hidden] { display:none; }
   .mk { display:inline-block; width:6px; height:6px; border-radius:50%; margin-right:5px; vertical-align:middle; background:#c7cfc9; }
   .mk.on { background:var(--up); animation:pulseDot 1.4s ease-in-out infinite; }
 
@@ -388,6 +398,36 @@
   }
 
   .week { padding:14px 18px; }
+  /* ===== Lãi suất Fed (phương pháp CME FedWatch) ===== */
+  .fedw { padding:14px 18px; margin-top:16px; }
+  .fedgrid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1.35fr); gap:20px; margin-top:12px; }
+  .fedk { font:500 11px/1.2 'IBM Plex Sans'; color:var(--mut); }
+  .fedv { font:700 20px/1.2 'IBM Plex Mono'; color:var(--ink); margin-top:4px; }
+  .fedv small { font:500 12px 'IBM Plex Mono'; color:var(--mut); }
+  .fedsub { font:400 11.5px/1.45 'IBM Plex Sans'; color:var(--mut); margin-top:3px; }
+  .fedbig { margin-top:14px; padding:11px 13px; border-radius:12px; background:var(--bg3); }
+  .fedbig .p { font:700 24px/1.1 'IBM Plex Mono'; }
+  .fedbig .a { font:600 13px/1.35 'IBM Plex Sans'; color:var(--ink); margin-top:4px; }
+  .fedhike { color:#c0303a; } .fedcut { color:#2456a8; } .fedhold { color:var(--tab); }
+  .fedsum { font:400 12.5px/1.5 'IBM Plex Sans'; color:var(--ink); margin-top:12px; }
+  .fedbars { display:flex; flex-direction:column; gap:7px; margin-top:8px; }
+  .fedbar { display:grid; grid-template-columns:96px minmax(0,1fr) 46px; align-items:center; gap:8px; }
+  .fedbar .l { font:600 11.5px/1.25 'IBM Plex Mono'; color:var(--ink); }
+  .fedbar .l small { display:block; font:500 10px 'IBM Plex Sans'; color:var(--faint); }
+  .fedbar .t { height:10px; background:#f0f2ee; border-radius:5px; overflow:hidden; }
+  .fedbar .t i { display:block; height:100%; border-radius:0 5px 5px 0; }
+  .fedbar .v { font:600 12px 'IBM Plex Mono'; text-align:right; }
+  .fedpath svg { width:100%; height:190px; display:block; overflow:visible; }
+  .fedtbl { width:100%; border-collapse:collapse; font:500 12px 'IBM Plex Mono'; margin-top:14px; }
+  .fedtbl th { font:600 10px/1.2 'IBM Plex Sans'; letter-spacing:.04em; text-transform:uppercase; color:var(--faint); text-align:right; padding:6px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  .fedtbl td { text-align:right; padding:6px 8px; border-bottom:1px solid #f0f2ee; white-space:nowrap; }
+  .fedtbl th:first-child, .fedtbl td:first-child, .fedtbl th:nth-child(2), .fedtbl td:nth-child(2) { text-align:left; }
+  .fedtbl td:first-child { font-family:'IBM Plex Sans'; font-weight:600; }
+  .fedtbl td b { font-weight:700; }
+  .fedtbl .hi { background:#f4f6f2; }
+  .fedlink { font:600 12px 'IBM Plex Sans'; color:var(--accent); text-decoration:none; white-space:nowrap; }
+  .fedlink:hover { text-decoration:underline; }
+  @media (max-width:1100px) { .fedgrid { grid-template-columns:minmax(0,1fr); } }
   /* ===== Danh mục ===== */
   .pfgrid { display:grid; grid-template-columns:380px minmax(0,1fr); gap:16px; align-items:start; margin-top:14px; }
   .pfcol { display:flex; flex-direction:column; gap:14px; min-width:0; }
@@ -431,6 +471,35 @@
   @keyframes pfflash { 0%, 30% { box-shadow:0 0 0 3px var(--accent); } 100% { box-shadow:0 0 0 3px transparent; } }
   .pfsum .v.up, .pfkpi .v.up, .pfsum .s.up, .pfkpi .s.up { color:var(--up); }
   .pfsum .v.dn, .pfkpi .v.dn, .pfsum .s.dn, .pfkpi .s.dn { color:var(--dn); }
+  .pfeval { display:grid; grid-template-columns:300px minmax(0,1fr); gap:14px; align-items:start; }
+  .pfradar svg { width:100%; height:auto; display:block; overflow:visible; }
+  .pfradar .pt { cursor:pointer; }
+  .pfrleg { display:flex; flex-wrap:wrap; gap:6px 12px; justify-content:center; margin-top:4px; }
+  .pfrleg button { border:0; background:transparent; cursor:pointer; display:flex; align-items:center; gap:6px; padding:2px 4px;
+    font:500 11.5px/1.2 'IBM Plex Sans'; color:var(--mut); border-radius:6px; }
+  .pfrleg button.on { color:var(--ink); font-weight:700; }
+  .pfrleg i { width:10px; height:10px; border-radius:3px; display:inline-block; }
+  .pfevt th, .pfevt td { white-space:nowrap; }
+  .pfevt th, .pfevt td { padding:6px 8px; }
+  .pfevt th.cur, .pfevt td.cur { background:#f4f6f2; }
+  .pfevt .sw { display:inline-block; width:9px; height:9px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+  .pfobs { margin:12px 0 0; padding:0; list-style:none; display:flex; flex-direction:column; gap:5px; }
+  .pfobs li { font:400 12.5px/1.45 'IBM Plex Sans'; color:var(--ink); padding-left:16px; position:relative; }
+  .pfobs li::before { content:''; position:absolute; left:3px; top:7px; width:6px; height:6px; border-radius:50%; background:var(--faint); }
+  .pfobs li.w::before { background:#d9822b; }
+  .pfobs li.g::before { background:var(--up); }
+  .pfduo { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px; }
+  .pfcb { display:grid; grid-template-columns:64px minmax(0,1fr) 112px; align-items:center; gap:8px; padding:3px 0; }
+  .pfcb b { font:600 12px 'IBM Plex Sans'; color:var(--ink); overflow:hidden; text-overflow:ellipsis; }
+  .pfcb b small { font-weight:400; color:var(--faint); }
+  .pfcb .tr { position:relative; height:12px; }
+  .pfcb .tr .z { position:absolute; top:-3px; bottom:-3px; width:1px; background:#cfd6cc; }
+  .pfcb .tr i { position:absolute; top:2px; height:8px; display:block; }
+  .pfcb .tr i.up { background:var(--up); border-radius:0 4px 4px 0; }
+  .pfcb .tr i.dn { background:var(--dn); border-radius:4px 0 0 4px; }
+  .pfcb span { font:500 11.5px 'IBM Plex Mono'; text-align:right; }
+  .pfdd svg { width:100%; height:170px; display:block; }
+  @media (max-width:1300px) { .pfduo, .pfeval { grid-template-columns:minmax(0,1fr); } .pfradar { max-width:340px; margin:0 auto; } }
   @media (max-width:1100px) {
     .pfgrid { grid-template-columns:minmax(0,1fr); }
     .pfsum, .pfkpi { grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -639,6 +708,18 @@
   .mlist .mrow { padding:7px 0; }
   .mlist .nm { max-width:340px; }
   .mrank { flex:0 0 26px; color:var(--faint); font:500 11px 'IBM Plex Mono'; }
+  /* ===== Pop-up xem tin ===== */
+  .npanel { width:min(640px,100%); }
+  .npanel .mphead b { font:700 17px/1.4 'IBM Plex Sans'; min-width:0; }
+  .nmeta { display:flex; align-items:center; gap:6px 8px; flex-wrap:wrap; padding:0 16px 10px; font:400 11.5px 'IBM Plex Sans'; color:var(--faint); }
+  .nmeta .tag { margin:0; }
+  .norig { color:var(--faint); font:italic 400 12.5px/1.5 'IBM Plex Sans'; margin-bottom:12px; }
+  .nsum { font:400 14px/1.7 'IBM Plex Sans'; color:var(--ink2); white-space:pre-line; }
+  .nsec { margin-top:14px; padding-top:12px; border-top:1px solid var(--line2); }
+  .nsec .ct { margin-bottom:6px; }
+  .nsig { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .nsig span { background:var(--bg3); border-radius:6px; padding:3px 8px; font:400 11.5px 'IBM Plex Sans'; color:var(--tab); }
+  .ndir.up { color:#1f7a5a; } .ndir.dn { color:#c0303a; }
   .rpanel { width:min(680px, 100%); }
   .recapbody { white-space:pre-wrap; font:400 13px/1.6 'IBM Plex Sans'; color:var(--ink2); padding-bottom:6px; }
   .recapbody b { color:var(--ink); } .recapbody i { color:var(--mut); }
@@ -817,6 +898,13 @@
 {% macro spark(pts, chg, w=40, h=16, cls='') -%}
 {% if pts %}<svg class="spk {{ cls }}" viewBox="0 0 100 30" width="{{ w }}" height="{{ h }}" preserveAspectRatio="none" aria-hidden="true"><polyline points="{{ pts }}" fill="none" stroke="{{ '#c9a91a' if (chg or 0) == 0 else ('#12a150' if chg > 0 else '#e5484d') }}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>{% else %}<span class="spk {{ cls }}" style="width:{{ w }}px;height:{{ h }}px"></span>{% endif %}
 {%- endmacro %}
+{% macro npop(n) -%}
+data-news='{{ {"title": n.title, "orig": n.orig or "", "summary": n.summary, "time": n.time, "source": n.source, "link": n.link,
+  "tag": n.tag, "tag_fg": n.tag_fg, "tag_bg": n.tag_bg, "verified": n.verified, "n_sources": n.n_sources,
+  "impact": n.impact, "impact_label": n.impact_label, "direction": n.direction, "is_new": n.is_new,
+  "tone": n.tone, "tone_label": n.tone_label, "tone_sym": n.tone_sym, "signals": n.signals,
+  "effects": n.effects}|tojson }}' onclick="return openNews(event, this)"
+{%- endmacro %}
 {% macro newscards(items, empty) -%}
 <div class="ngrid">
   {% for n in items %}
@@ -920,9 +1008,11 @@
 
     <div class="cards6">
       {% for c in vm.cards %}
-      <div class="icard" data-key="{{ c.key }}">
+      <div class="icard" data-key="{{ c.key }}" data-dec="{{ c.dec }}" data-candles='{{ c.candles|tojson }}'>
         <div class="r1"><span class="nm"><span class="mk {{ 'on' if c.live }}"></span>{{ c.name }}</span>{{ pct(c.chg, 'a') }}</div>
         {{ val(c.value, c.dec) }}
+        <div class="icdl" aria-label="Biểu đồ nến ngày {{ c.name }}"></div>
+        <div class="ictip" hidden></div>
       </div>
       {% endfor %}
     </div>
@@ -944,7 +1034,7 @@
             </div>
             <div class="fstat">{{ f.total }} tin · <span class="fok">✓ {{ f.verified }} xác nhận</span> · <span class="fhi">● {{ f.high }} ảnh hưởng cao</span></div>
             {% for n in f.top %}
-            <a class="fnews {{ 'new' if n.is_new }}" href="{{ n.link }}" target="_blank" rel="noopener">
+            <a class="fnews {{ 'new' if n.is_new }}" href="{{ n.link }}" target="_blank" rel="noopener" {{ npop(n) }}>
               <div class="fmeta"><span class="mono" style="font-size:11px;color:var(--tab);font-weight:600">{{ n.time }}</span>{% if n.is_new %}<span class="badge-new">MỚI</span>{% endif %}<span class="fsrc">{{ n.source }}</span>
                 {% if n.tone in ('hawkish', 'dovish') %}<span class="tmini {{ 'hawk' if n.tone == 'hawkish' else 'dove' }}">{{ n.tone_sym }} {{ n.tone_label }}</span>{% endif %}</div>
               <div class="fntitle">{{ n.title }}</div>
@@ -1005,6 +1095,18 @@
         {{ heatmap(vm.sectors) }}
       </div>
     </div>
+
+    <!-- Lãi suất Fed: kỳ vọng thị trường theo phương pháp CME FedWatch (dữ liệu /api/fedwatch) -->
+    <section class="card fedw" id="fedBox">
+      <div class="cardhead" style="flex-wrap:wrap;gap:8px">
+        <div class="l">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V10M19 21V10M9 21V10M15 21V10M2 10l10-6 10 6z"/></svg>
+          <span class="ct md">Lãi suất Fed · kỳ vọng thị trường</span><span class="faint" id="fedMeta">phương pháp CME FedWatch · đang tải…</span>
+        </div>
+        <a class="fedlink" href="https://www.cmegroup.com/markets/interest-rates/cme-fedwatch-tool.html" target="_blank" rel="noopener">Mở CME FedWatch ↗</a>
+      </div>
+      <div id="fedBody"><div class="faint" style="padding:20px 0">Đang tính xác suất lãi suất…</div></div>
+    </section>
 
     <!-- Lịch sự kiện dự kiến trong tuần -->
     <section class="card week" data-refresh="week">
@@ -1411,6 +1513,25 @@
       </div>
       <div class="pfcol">
         <section class="card" id="pfKpiBox" hidden><div class="pfkpi" id="pfKpi"></div></section>
+        <section class="card box" id="pfEvalBox" hidden>
+          <div class="cardhead"><span class="ct sm">Đánh giá danh mục</span><span class="faint">so sánh các quỹ · điểm 0–100, càng ra ngoài càng tốt</span></div>
+          <div class="pfeval">
+            <div class="pfradar"><div id="pfRadar"></div><div class="pfrleg" id="pfRadarLeg"></div></div>
+            <div><div style="overflow-x:auto"><table class="mrtable pfevt" id="pfEvalTbl"></table></div>
+              <ul class="pfobs" id="pfObs"></ul></div>
+          </div>
+          <div class="faint" style="margin-top:10px">Mô tả số liệu quá khứ của danh mục bạn tự nhập, không phải khuyến nghị đầu tư. Biến động cần ≥ 6 ngày NAV, beta cần ≥ 11 ngày; lợi nhuận năm hoá khi theo dõi ≥ 90 ngày.</div>
+        </section>
+        <div class="pfduo" id="pfDuo" hidden>
+          <section class="card box">
+            <div class="cardhead"><span class="ct sm">Đóng góp lãi / lỗ theo mã</span><span class="faint">chưa + đã thực hiện + cổ tức</span></div>
+            <div id="pfContrib"></div>
+          </section>
+          <section class="card box">
+            <div class="cardhead"><span class="ct sm">Sụt giảm từ đỉnh</span><span class="faint" id="pfDDNote">NAV / chứng chỉ quỹ</span></div>
+            <div class="pfdd" id="pfDD"></div>
+          </section>
+        </div>
         <section class="card box" id="pfChartBox" hidden>
           <div class="cardhead"><span class="ct sm">Hiệu suất NAV / chứng chỉ quỹ</span><span class="faint" id="pfChartNote"></span></div>
           <div class="pfchart" id="pfChart"></div>
@@ -1511,7 +1632,7 @@
       <div class="ngridpage">
         <section class="card nlist">
           {% for n in f['items'] %}
-          <a class="nrow {{ 'new' if n.is_new }}" href="{{ n.link }}" target="_blank" rel="noopener">
+          <a class="nrow {{ 'new' if n.is_new }}" href="{{ n.link }}" target="_blank" rel="noopener" {{ npop(n) }}>
             <div class="ftime"><span>{{ n.time }}</span>{% if n.is_new %}<span class="badge-new">MỚI</span>{% endif %}</div>
             <div style="flex:1;min-width:0">
               <div class="fmeta">
@@ -1583,6 +1704,19 @@
   <button class="bn" data-tab="danh-muc" onclick="openPane('danh-muc', false)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v13H3z"/><path d="M8 7V4h8v3M3 12h18"/></svg><span>Danh mục</span></button>
 </nav>
 
+<!-- ===== Pop-up xem tin (bấm vào tin ở Tổng quan / trang tin lĩnh vực) ===== -->
+<div id="nmodal" class="modal" hidden onclick="if (event.target === this) closeNews()">
+  <div class="mpanel npanel" role="dialog" aria-modal="true" aria-labelledby="nmtitle">
+    <div class="mphead">
+      <b id="nmtitle"></b>
+      <button class="mclose" onclick="closeNews()" aria-label="Đóng">✕</button>
+    </div>
+    <div class="nmeta" id="nmmeta"></div>
+    <div class="mpbody" id="nmbody"></div>
+    <div class="rfoot" id="nmfoot"></div>
+  </div>
+</div>
+
 <!-- ===== Pop-up xem trước "Tóm tắt tin hôm qua" (bản gửi Telegram lúc 7:00) ===== -->
 <div id="rmodal" class="modal" hidden onclick="if (event.target === this) closeRecap()">
   <div class="mpanel rpanel" role="dialog" aria-modal="true" aria-labelledby="rmtitle">
@@ -1651,6 +1785,7 @@ function showPane(name) {
   if (PANE_HASH.includes(name)) { try { localStorage.setItem('tab', name); } catch (e) {} }
   if (name === 'my') setTimeout(loadUS, 0);  // tải sau khi script khởi tạo xong
   if (name === 'danh-muc') setTimeout(loadPF, 0);
+  if (name === 'tong-quan') setTimeout(() => document.querySelectorAll('.icard[data-candles]').forEach(drawCandles), 0);
   if (name === 'co-phieu') setTimeout(loadVNSec, 0);
   if (name === 'lenh' || name === 'danh-muc') setTimeout(loadMRates, 0);
 }
@@ -1719,8 +1854,140 @@ function heat(el, chg, span = 3) {
   el.style.background = `rgba(${t >= 0 ? '18,161,80' : '229,72,77'},${(0.1 + 0.62 * Math.abs(t)).toFixed(2)})`;
   el.style.color = Math.abs(t) > 0.5 ? '#ffffff' : '#0f1b17';
 }
+// ===== Lãi suất Fed: xác suất theo từng kỳ họp FOMC (tính theo phương pháp CME FedWatch) =====
+const FED_COL = {hike: '#c0303a', cut: '#2456a8', hold: '#9aa59f'};
+function fedPct(v, d) { return v == null ? '—' : v.toLocaleString('vi-VN', {minimumFractionDigits: d ?? 2, maximumFractionDigits: d ?? 2}); }
+function fedDate(s) { return s.split('-').reverse().join('/'); }
+function fedRange(p) { return `${fedPct(p.lo)}–${fedPct(p.hi)}%`; }
+function fedMove(steps) { return steps === 0 ? 'giữ nguyên' : `${steps > 0 ? 'tăng' : 'giảm'} ${Math.abs(steps) * 25} bp`; }
+function fedKind(steps) { return steps > 0 ? 'hike' : steps < 0 ? 'cut' : 'hold'; }
+async function loadFed() {
+  try {
+    const d = await (await fetch('/api/fedwatch')).json();
+    if (d && d.meetings && d.meetings.length) renderFed(d);
+    else document.getElementById('fedMeta').textContent = 'phương pháp CME FedWatch · đang lấy dữ liệu, thử lại sau ít phút';
+  } catch (e) {}
+}
+function renderFed(d) {
+  const b = d.base, ms = d.meetings, n0 = ms[0], a = d.assess || {};
+  const mid = (b.lo + b.hi) / 2;
+  document.getElementById('fedMeta').textContent = `phương pháp CME FedWatch · hợp đồng tương lai Fed Funds 30 ngày (ZQ) · cập nhật ${new Date(d.updated).toLocaleTimeString('vi-VN', {hour12: false, timeZone: VN_TZ, hour: '2-digit', minute: '2-digit'})}`;
+  const days = Math.round((new Date(n0.date + 'T00:00:00') - new Date(new Date().toDateString())) / 86400000);
+  const top = n0.top, kind = fedKind(top.steps);
+  const toneTxt = {hawkish: ['hawk', '🦅 Hawkish — nghiêng về tăng'], dovish: ['dove', '🕊 Dovish — nghiêng về giảm'], neutral: ['bal', '⚖ Trung tính']}[a.tone] || ['bal', '⚖ Trung tính'];
+  const tot = a.total_bp || 0;
+  const sumTxt = Math.abs(tot) < 5
+    ? `Đến kỳ họp ${fedDate(a.until)}, thị trường gần như không định giá thay đổi lãi suất (${tot > 0 ? '+' : ''}${fedPct(tot, 0)} bp).`
+    : `Đến kỳ họp ${fedDate(a.until)}, thị trường định giá tổng cộng <b class="${tot > 0 ? 'fedhike' : 'fedcut'}">${tot > 0 ? '+' : ''}${fedPct(tot, 0)} bp</b> — tương đương ~${fedPct(Math.abs(tot) / 25, 1)} lần ${tot > 0 ? 'tăng' : 'giảm'} 25 bp, lãi suất kỳ vọng ~${fedPct(ms[ms.length - 1].exp_mid)}%.`;
+  // Cột 1: hiện tại + kỳ họp tới
+  const c1 = `<div class="fedk">Biên lãi suất mục tiêu hiện tại</div><div class="fedv">${fedRange(b)}</div>
+    <div class="fedsub">EFFR ${fedPct(b.effr)}% (${fedDate(b.day)}) · NY Fed</div>
+    <div class="fedbig"><div class="fedk">Kỳ họp FOMC tới · ${fedDate(n0.date)}${days >= 0 ? ` · còn ${days} ngày` : ''}</div>
+      <div class="p fed${kind}">${fedPct(top.p, 1)}%</div>
+      <div class="a">khả năng Fed <b>${fedMove(top.steps)}</b> → ${fedRange(top)}</div></div>
+    <div class="fedsum"><span class="tchip ${toneTxt[0]}">${toneTxt[1]}</span><div style="margin-top:8px">${sumTxt}</div></div>`;
+  // Cột 2: phân bố xác suất kỳ họp tới
+  const c2 = `<div class="fedk">Xác suất biên lãi suất sau kỳ họp ${fedDate(n0.date)}</div><div class="fedbars">`
+    + n0.probs.filter(p => p.p >= 0.5).map(p => `<div class="fedbar" title="${fedRange(p)}: ${fedPct(p.p, 1)}%">
+        <div class="l">${fedPct(p.lo)}–${fedPct(p.hi)}<small>${fedMove(p.steps)}</small></div>
+        <div class="t"><i style="width:${Math.max(p.p, 0.8)}%;background:${FED_COL[fedKind(p.steps)]}"></i></div>
+        <div class="v">${fedPct(p.p, 1)}%</div></div>`).join('')
+    + `</div><div class="fedsub" style="margin-top:12px">Tổng: <span class="fedcut">giảm ${fedPct(n0.p_cut, 1)}%</span> · <span class="fedhold">giữ ${fedPct(n0.p_hold, 1)}%</span> · <span class="fedhike">tăng ${fedPct(n0.p_hike, 1)}%</span></div>`;
+  // Cột 3: đường lãi suất kỳ vọng qua các kỳ họp
+  const pts = [{d: null, v: mid}].concat(ms.map(m => ({d: m.date, v: m.exp_mid, m})));
+  const vs = pts.map(p => p.v), lo = Math.min(...vs) - 0.15, hi = Math.max(...vs) + 0.15;
+  const W = 460, H = 190, L = 40, R = 8, T = 10, B = 34;
+  const x = i => L + i * (W - L - R) / (pts.length - 1), y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  const ticks = [];
+  for (let t = Math.ceil(lo / 0.25) * 0.25; t <= hi + 1e-9; t += 0.25) ticks.push(t);
+  let svg = ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${y(t).toFixed(1)}" y2="${y(t).toFixed(1)}" stroke="#eef1ec"/><text x="${L - 6}" y="${(y(t) + 3.5).toFixed(1)}" font-size="9.5" fill="#8a948f" text-anchor="end">${fedPct(t)}%</text>`).join('');
+  svg += `<line x1="${L}" x2="${W - R}" y1="${y(mid).toFixed(1)}" y2="${y(mid).toFixed(1)}" stroke="#9aa59f" stroke-dasharray="4 4"/>`;
+  svg += `<path d="${pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join('')}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>`;
+  svg += pts.map((p, i) => {
+    const tip = p.d ? `${fedDate(p.d)}: kỳ vọng ${fedPct(p.v, 3)}% (${p.m.exp_bp > 0 ? '+' : ''}${fedPct(p.m.exp_bp, 1)} bp) · cao nhất ${fedRange(p.m.top)} ${fedPct(p.m.top.p, 1)}%` : `Hiện tại: ${fedRange(b)} (giữa ${fedPct(mid, 3)}%)`;
+    const lab = p.d ? fedDate(p.d).slice(0, 5) + (i === 1 || p.d.slice(5, 7) === '01' ? '/' + p.d.slice(2, 4) : '') : 'Nay';
+    return `<circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="${i ? 4 : 4.5}" fill="${i ? 'var(--accent)' : '#fff'}" stroke="${i ? '#fff' : '#9aa59f'}" stroke-width="2"/>
+      <circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="12" fill="transparent"><title>${tip}</title></circle>
+      <text x="${x(i).toFixed(1)}" y="${H - B + 16}" font-size="9.5" fill="#8a948f" text-anchor="middle">${lab}</text>`;
+  }).join('');
+  const c3 = `<div class="fedk">Lãi suất kỳ vọng (giữa biên mục tiêu) sau từng kỳ họp · nét đứt = hiện tại</div>
+    <div class="fedpath"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Đường lãi suất Fed kỳ vọng">${svg}</svg></div>`;
+  // Bảng các kỳ họp
+  const tbl = `<div style="overflow-x:auto"><table class="fedtbl"><thead><tr><th>Kỳ họp FOMC</th><th>Khả năng cao nhất</th>
+      <th>Giảm</th><th>Giữ</th><th>Tăng</th><th>Thay đổi kỳ vọng</th><th>Lãi suất kỳ vọng</th></tr></thead><tbody>`
+    + ms.map(m => `<tr><td>${fedDate(m.date)}</td><td><span class="fed${fedKind(m.top.steps)}">${fedRange(m.top)}</span> <b>${fedPct(m.top.p, 1)}%</b></td>
+        <td class="${m.p_cut >= 50 ? 'hi' : ''}"><span class="fedcut">${fedPct(m.p_cut, 1)}%</span></td>
+        <td class="${m.p_hold >= 50 ? 'hi' : ''}">${fedPct(m.p_hold, 1)}%</td>
+        <td class="${m.p_hike >= 50 ? 'hi' : ''}"><span class="fedhike">${fedPct(m.p_hike, 1)}%</span></td>
+        <td class="${m.exp_bp > 0 ? 'fedhike' : m.exp_bp < 0 ? 'fedcut' : ''}">${m.exp_bp > 0 ? '+' : ''}${fedPct(m.exp_bp, 1)} bp</td>
+        <td>${fedPct(m.exp_mid, 3)}%</td></tr>`).join('')
+    + `</tbody></table></div>`;
+  document.getElementById('fedBody').innerHTML = `<div class="fedgrid"><div>${c1}</div><div>${c2}</div><div>${c3}</div></div>${tbl}
+    <div class="faint" style="margin-top:10px">Giảm / Giữ / Tăng và thay đổi kỳ vọng tính so với biên lãi suất hiện tại. FedWatch trên cmegroup.com không cho lấy dữ liệu tự động, nên số liệu được tự tính lại theo phương pháp FedWatch từ giá hợp đồng tương lai Fed Funds 30 ngày (CME, qua Yahoo, trễ ~10 phút), EFFR của NY Fed và lịch họp của Fed. Kết quả có thể lệch nhỏ so với trang CME. Đây là kỳ vọng của thị trường, không phải khuyến nghị đầu tư.</div>`;
+}
+loadFed();
+setInterval(() => { if (!document.hidden) loadFed(); }, 600000);
+// ===== Nến ngày nhỏ dưới các ô chỉ số ở Tổng quan (30 phiên; nến hôm nay chạy theo giá trực tiếp) =====
+const CDL = {};
+function drawCandles(card) {
+  const bars = CDL[card.dataset.key], box = card.querySelector('.icdl');
+  if (!box) return;
+  if (!bars || bars.length < 2) {
+    box.innerHTML = bars && bars.length ? `<div class="icnote">Nến ngày tự ghi từ ${bars[0].d.split('-').reverse().slice(0, 2).join('/')} — đủ dần theo từng ngày</div>` : '';
+    return;
+  }
+  const W = box.clientWidth || 150, H = 38, n = bars.length, slot = W / n;
+  const bw = Math.max(1.5, Math.min(7, slot * 0.62));
+  const lo = Math.min(...bars.map(b => b.l)), hi = Math.max(...bars.map(b => b.h)), span = hi - lo || 1;
+  const y = v => 1.5 + (hi - v) / span * (H - 3);
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">` + bars.map((b, i) => {
+    const x = slot * (i + 0.5), up = b.c >= b.o, col = up ? 'var(--up)' : 'var(--dn)';
+    const top = y(Math.max(b.o, b.c)), h = Math.max(1, Math.abs(y(b.o) - y(b.c)));
+    return `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${y(b.h).toFixed(1)}" y2="${y(b.l).toFixed(1)}" stroke="${col}" stroke-width="1"/>`
+      + `<rect x="${(x - bw / 2).toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="1" fill="${col}"${b.live ? ' fill-opacity=".85"' : ''}/>`;
+  }).join('') + `<rect class="icx" x="0" y="0" width="1" height="${H}" fill="#1d2521" opacity="0"/></svg>`;
+}
+function candleTip(card, ev) {
+  const bars = CDL[card.dataset.key], box = card.querySelector('.icdl'), tip = card.querySelector('.ictip');
+  if (!bars || !bars.length) return;
+  const r = box.getBoundingClientRect(), i = Math.max(0, Math.min(bars.length - 1, Math.floor((ev.clientX - r.left) / (r.width / bars.length))));
+  const b = bars[i], dec = +card.dataset.dec, prev = i ? bars[i - 1].c : b.o, ch = prev ? (b.c / prev - 1) * 100 : 0;
+  const cx = box.querySelector('.icx');
+  if (cx) { cx.setAttribute('x', ((i + 0.5) * r.width / bars.length - 0.5).toFixed(1)); cx.setAttribute('opacity', '.18'); }
+  tip.innerHTML = `<b>${b.d.split('-').reverse().slice(0, 2).join('/')}${b.live ? ' · hôm nay' : ''}</b> <span class="${ch >= 0 ? 'u' : 'd'}">${ch >= 0 ? '+' : ''}${ch.toFixed(2)}%</span><br>`
+    + `Mở ${fmt(b.o, dec)} · Cao ${fmt(b.h, dec)}<br>Thấp ${fmt(b.l, dec)} · Đóng ${fmt(b.c, dec)}`;
+  tip.hidden = false;
+}
+function initCandles() {
+  document.querySelectorAll('.icard[data-candles]').forEach(card => {
+    try { CDL[card.dataset.key] = JSON.parse(card.dataset.candles); } catch (e) { CDL[card.dataset.key] = []; }
+    drawCandles(card);
+    const box = card.querySelector('.icdl');
+    if (box && !box.dataset.bound) {
+      box.dataset.bound = 1;
+      box.addEventListener('mousemove', ev => candleTip(card, ev));
+      box.addEventListener('mouseleave', () => { card.querySelector('.ictip').hidden = true; const cx = box.querySelector('.icx'); if (cx) cx.setAttribute('opacity', '0'); });
+    }
+  });
+}
+async function loadCandles() {
+  try {
+    const d = await (await fetch('/api/candles')).json();
+    document.querySelectorAll('.icard[data-candles]').forEach(card => { if (d[card.dataset.key]) { CDL[card.dataset.key] = d[card.dataset.key]; drawCandles(card); } });
+  } catch (e) {}
+}
+setInterval(() => { if (!document.hidden) loadCandles(); }, 300000);
+let cdlResize;
+window.addEventListener('resize', () => { clearTimeout(cdlResize); cdlResize = setTimeout(() => document.querySelectorAll('.icard[data-candles]').forEach(drawCandles), 150); });
+function candleTick(key, q) {
+  const bars = CDL[key], last = bars && bars[bars.length - 1];
+  if (!last || !last.live || !q.price || q.price === last.c) return;
+  last.c = q.price; last.h = Math.max(last.h, q.price); last.l = Math.min(last.l, q.price);
+  document.querySelectorAll(`.icard[data-key="${key}"]`).forEach(drawCandles);
+}
 function applyQuotes(quotes, animate) {
   for (const [key, q] of Object.entries(quotes)) {
+    if (CDL[key]) candleTick(key, q);
     document.querySelectorAll(`[data-key="${key}"]`).forEach(el => {
       el.querySelectorAll('.js-v').forEach(v => {
         const sc = parseFloat(v.dataset.scale || '1');
@@ -1787,6 +2054,7 @@ function setHeatPeriod(p) {
   try { renderVNSec(); } catch (e) { /* lần gọi đầu lúc tải trang: heatmap cổ phiếu chưa khởi tạo */ }
 }
 setHeatPeriod(heatPeriod);
+initCandles();
 
 function setLive(ok, ts) {
   document.getElementById('liveinfo').classList.toggle('off', !ok);
@@ -1920,9 +2188,41 @@ document.getElementById('q').addEventListener('input', e => {
   setFilter(e.target.value);
 });
 document.getElementById('mq').addEventListener('input', e => setFilter(e.target.value));
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMovers(); closeRecap(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMovers(); closeRecap(); closeNews(); } });
 
 // ===== Tóm tắt tin hôm qua (xem trước + gửi Telegram) =====
+// ===== Pop-up xem tin: Ctrl/⌘/chuột giữa vẫn mở bài gốc ở tab mới =====
+function openNews(ev, el) {
+  if (ev && (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button === 1)) return true;
+  let n;
+  try { n = JSON.parse(el.dataset.news); } catch (e) { return true; }
+  if (ev) ev.preventDefault();
+  $('nmtitle').textContent = n.title;
+  const dirCls = n.direction === 'Tích cực' ? 'up' : (n.direction === 'Tiêu cực' ? 'dn' : '');
+  $('nmmeta').innerHTML = `<span class="tag" style="color:${esc(n.tag_fg)};background:${esc(n.tag_bg)}">${esc(n.tag)}</span>
+    <span class="mono">${esc(n.time)}</span>${n.is_new ? '<span class="badge-new">MỚI</span>' : ''}<span>· ${esc(n.source)}</span>
+    ${n.verified ? `<span class="fok">✓ ${n.n_sources} nguồn xác nhận</span>` : ''}
+    ${n.impact_label ? `<span class="imp imp${n.impact}">Ảnh hưởng ${esc(n.impact_label.toLowerCase())}</span>` : ''}
+    ${n.direction ? `<span class="ndir ${dirCls}">${esc(n.direction)}</span>` : ''}`;
+  const orig = n.orig && n.orig !== n.title ? `<div class="norig">${esc(n.orig)}</div>` : '';
+  const sum = n.summary ? `<div class="nsum">${esc(n.summary)}</div>` : '<div class="faint">Nguồn không có phần tóm tắt — mở bài gốc để đọc đầy đủ.</div>';
+  const tone = (n.tone === 'hawkish' || n.tone === 'dovish') ? `<div class="nsec"><div class="ct sm">Chính sách tiền tệ</div>
+      <div><span class="tmini ${n.tone === 'hawkish' ? 'hawk' : 'dove'}">${esc(n.tone_sym)} ${esc(n.tone_label)}</span></div>
+      ${(n.signals || []).length ? `<div class="nsig">${n.signals.slice(0, 8).map(s => `<span>${esc(s)}</span>`).join('')}</div>` : ''}</div>` : '';
+  const eff = (n.effects || []).length ? `<div class="nsec"><div class="ct sm">Tác động ước tính</div><div class="efftable">${n.effects.map(e => `
+      <div class="effrow"><span class="en">${esc(e.name)}</span><span class="ea ${e.dir > 0 ? 'up' : (e.dir < 0 ? 'dn' : 'fl')}">${esc(e.arrow)} ${esc(e.label)}</span><span class="ew">${esc(e.why)}</span></div>`).join('')}</div></div>` : '';
+  $('nmbody').innerHTML = orig + sum + tone + eff;
+  $('nmfoot').innerHTML = `<span class="faint">Bản dịch &amp; tóm tắt tự động — chi tiết xem bài gốc.</span>
+    <a class="btn pri" href="${esc(n.link)}" target="_blank" rel="noopener">Đọc bài gốc ↗</a>`;
+  $('nmodal').hidden = false; document.body.style.overflow = 'hidden';
+  $('nmbody').scrollTop = 0;
+  return false;
+}
+function closeNews() {
+  const m = $('nmodal');
+  if (!m || m.hidden) return;
+  m.hidden = true; document.body.style.overflow = '';
+}
 async function openRecap() {
   const m = document.getElementById('rmodal'), body = document.getElementById('rmbody'), foot = document.getElementById('rmfoot');
   m.hidden = false; document.body.style.overflow = 'hidden';
@@ -2398,7 +2698,7 @@ function renderPF() {
       ${pfEsc(f.fund.name)}${f.fund.broker ? ' · ' + pfEsc(f.fund.broker) : ''}<small>${pfMoney(f.nav, f.fund.ccy)} <span class="${pfCls(f.pnl)}">${pfPct(f.pnl_pct)}</span></small></button>`).join('')
     + '<button class="add" onclick="pfFundForm(true)">＋ Quỹ mới</button>';
   const f = pfCur(), has = !!f;
-  ['pfTxBox', 'pfAllocBox', 'pfKpiBox', 'pfChartBox', 'pfHoldBox', 'pfTxListBox'].forEach(id => document.getElementById(id).hidden = !has);
+  ['pfTxBox', 'pfAllocBox', 'pfKpiBox', 'pfEvalBox', 'pfDuo', 'pfChartBox', 'pfHoldBox', 'pfTxListBox'].forEach(id => document.getElementById(id).hidden = !has);
   document.getElementById('pfEmpty').hidden = has || !document.getElementById('pfFundBox').hidden;
   if (!has) return;
   const c = f.fund.ccy;
@@ -2420,6 +2720,7 @@ function renderPF() {
   document.getElementById('pfLeg').innerHTML = f.alloc.map(a => `<span><i style="background:${PF_COLORS[a.cls] || '#888'}"></i>${pfEsc(a.label)} ${a.pct.toFixed(1)}%</span>`).join('')
     || '<span>Chưa có tài sản</span>';
   pfChart(f);
+  try { pfEval(f); } catch (e) { console.error(e); }
   // Nắm giữ
   const hs = f.holdings;
   document.getElementById('pfHold').innerHTML = hs.length ? `<thead><tr><th>Mã</th><th>Loại</th><th class="r">KL</th><th class="r">Giá vốn TB</th><th class="r">Giá hiện tại</th>
@@ -2474,6 +2775,112 @@ function pfChart(f) {
     <text x="${W - 4}" y="${H - 3}" font-size="10" fill="#8a948f" text-anchor="end">${h[h.length - 1].d.split('-').reverse().join('/')}</text></svg>`;
   note.innerHTML = `<span style="color:var(--accent)">━ NAV/ccq ${pfPct(su[su.length - 1])}</span>`
     + (sb.length ? ` · <span>━ ${pfEsc(f.bench_name)} ${pfPct(sb[sb.length - 1])}</span>` : '');
+}
+// ----- Đánh giá danh mục: radar so sánh các quỹ, bảng chỉ số, đóng góp theo mã, sụt giảm -----
+const PF_FUND_COLORS = ['#1a8a5f', '#d9822b', '#2f6fb0', '#c23b7a'];   // màu theo quỹ (thứ tự tạo), không theo hạng
+const PF_AXES = [['perf', 'Hiệu suất'], ['alpha', 'Vượt chỉ số'], ['stable', 'Ổn định'], ['dd', 'Chống sụt giảm'], ['div', 'Đa dạng hoá'], ['pick', 'Chọn mã']];
+function pfFundColor(f) { const i = pf.funds.indexOf(f); return i >= 0 && i < PF_FUND_COLORS.length ? PF_FUND_COLORS[i] : '#8a948f'; }
+function pfEval(f) {
+  const funds = pf.funds.slice(0, 8);
+  // Radar
+  const W = 300, H = 270, cx = W / 2, cy = 135, R = 92, n = PF_AXES.length;
+  const ang = i => -Math.PI / 2 + i * 2 * Math.PI / n;
+  const pt = (i, v) => [cx + Math.cos(ang(i)) * R * v / 100, cy + Math.sin(ang(i)) * R * v / 100];
+  const poly = vals => vals.map((v, i) => pt(i, v).map(z => z.toFixed(1)).join(',')).join(' ');
+  let g = [25, 50, 75, 100].map(r => `<polygon points="${poly(PF_AXES.map(() => r))}" fill="none" stroke="#e6eae4" stroke-width="1"/>`).join('');
+  g += PF_AXES.map((_, i) => { const [x, y] = pt(i, 100); return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#e6eae4"/>`; }).join('');
+  g += `<text x="${cx + 3}" y="${cy - R / 2 + 3}" font-size="9" fill="#a3aca7">50</text>`;
+  const missing = PF_AXES.map(([k]) => f.eval.scores[k] == null);
+  g += PF_AXES.map(([k, lab], i) => {
+    const a = ang(i), x = cx + Math.cos(a) * (R + 14), y = cy + Math.sin(a) * (R + 14);
+    const anchor = Math.abs(Math.cos(a)) < 0.2 ? 'middle' : (Math.cos(a) > 0 ? 'start' : 'end');
+    const dy = Math.sin(a) < -0.5 ? -4 : (Math.sin(a) > 0.5 ? 11 : 4);
+    const sc = f.eval.scores[k];
+    return `<text x="${x.toFixed(1)}" y="${(y + dy).toFixed(1)}" text-anchor="${anchor}" font-size="11" font-weight="600" fill="${missing[i] ? '#a3aca7' : '#3d4642'}">${lab}`
+      + `<tspan font-weight="500" fill="#8a948f"> ${sc == null ? '—' : Math.round(sc)}</tspan></text>`;
+  }).join('');
+  const order = funds.filter(x => x !== f).concat(funds.includes(f) ? [f] : []);
+  g += order.map(x => {
+    const on = x === f, col = pfFundColor(x), vals = PF_AXES.map(([k]) => x.eval.scores[k] ?? 0);
+    const pts = vals.map((v, i) => { const [px, py] = pt(i, v); const sc = x.eval.scores[PF_AXES[i][0]];
+      return `<circle class="pt" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${on ? 4.5 : 3.5}" fill="${col}" stroke="#fff" stroke-width="2" onclick="pfPick(${x.fund.id})"><title>${pfEsc(x.fund.name)} · ${PF_AXES[i][1]}: ${sc == null ? 'chưa đủ dữ liệu' : Math.round(sc) + '/100'}</title></circle>`; }).join('');
+    return `<g opacity="${on ? 1 : 0.55}"><polygon points="${poly(vals)}" fill="${col}" fill-opacity="${on ? 0.16 : 0.05}" stroke="${col}" stroke-width="${on ? 2 : 1.5}" stroke-linejoin="round" style="cursor:pointer" onclick="pfPick(${x.fund.id})"><title>${pfEsc(x.fund.name)}</title></polygon>${pts}</g>`;
+  }).join('');
+  document.getElementById('pfRadar').innerHTML = `<svg viewBox="-20 0 ${W + 40} ${H}" role="img" aria-label="Biểu đồ radar đánh giá danh mục">${g}</svg>`;
+  document.getElementById('pfRadarLeg').innerHTML = funds.length > 1
+    ? funds.map(x => `<button class="${x === f ? 'on' : ''}" onclick="pfPick(${x.fund.id})"><i style="background:${pfFundColor(x)}"></i>${pfEsc(x.fund.name)}</button>`).join('') : '';
+  // Bảng chỉ số
+  const num = (v, d) => v == null ? '—' : v.toLocaleString('vi-VN', {minimumFractionDigits: d, maximumFractionDigits: d});
+  const need = (v, txt, fmt) => v == null ? `<span class="faint">${txt}</span>` : fmt(v);
+  const rows = [
+    ['Lợi nhuận NAV/ccq', e => `<span class="${pfCls(e.ret)}">${pfPct(e.ret)}</span>${e.ann != null ? ` <span class="faint">· năm ${pfPct(e.ann)}</span>` : ''}`],
+    ['So chỉ số tham chiếu', (e, x) => need(e.alpha, x.fund.bench ? 'chưa đủ dữ liệu' : 'không so sánh', v => `<span class="${pfCls(v)}">${pfPct(v)}</span> <span class="faint">vs ${pfEsc(x.bench_name)}</span>`)],
+    ['Biến động (năm hoá)', e => need(e.vol, 'cần ≥ 6 ngày', v => num(v, 1) + '%')],
+    ['Sụt giảm tối đa', e => need(e.mdd, '—', v => `<span class="${v < -0.005 ? 'dn' : ''}">${num(v, 2)}%</span>${e.dd_now < -0.005 ? ` <span class="faint">· hiện ${num(e.dd_now, 2)}%</span>` : ''}`)],
+    ['Lợi nhuận / biến động', e => need(e.ratio, '—', v => num(v, 2))],
+    ['Beta', e => need(e.beta, 'cần ≥ 11 ngày', v => num(v, 2))],
+    ['Số mã · hiệu dụng', e => e.n ? `${e.n} · ${num(e.eff_n, 1)}` : '0'],
+    ['Mã lớn nhất · top 3', e => e.top == null ? '—' : `${num(e.top, 1)}% · ${num(e.top3, 1)}%`],
+    ['Giá trị mã đang lãi', e => need(e.win, '—', v => num(v, 0) + '%')],
+    ['Tiền mặt / NAV', e => need(e.cash_pct, '—', v => num(v, 1) + '%')],
+    ['Dữ liệu NAV', e => `${e.obs} ngày${e.days ? ` <span class="faint">· ${e.days} ngày lịch</span>` : ''}`],
+  ];
+  document.getElementById('pfEvalTbl').innerHTML = `<thead><tr><th>Chỉ số</th>${funds.map(x => `<th class="r${x === f ? ' cur' : ''}"><span class="sw" style="background:${pfFundColor(x)}"></span>${pfEsc(x.fund.name)}</th>`).join('')}</tr></thead><tbody>`
+    + rows.map(([lab, fn]) => `<tr><td>${lab}</td>${funds.map(x => `<td class="r mono${x === f ? ' cur' : ''}">${fn(x.eval, x)}</td>`).join('')}</tr>`).join('') + '</tbody>';
+  // Nhận xét (mô tả, không khuyến nghị)
+  const e = f.eval, obs = [];
+  if (e.top != null && e.top >= 25) obs.push(['w', `Tập trung: mã lớn nhất chiếm ${num(e.top, 1)}% NAV${e.n > 1 ? `, 3 mã lớn nhất ${num(e.top3, 1)}%` : ''}.`]);
+  else if (e.n >= 5) obs.push(['g', `Phân tán: ${e.n} mã, tương đương ${num(e.eff_n, 1)} mã tỷ trọng đều.`]);
+  if (e.cash_pct != null && e.cash_pct >= 40) obs.push(['', `Tiền mặt chiếm ${num(e.cash_pct, 1)}% NAV — lãi/lỗ của danh mục ít phụ thuộc vào giá.`]);
+  if (e.cash_pct != null && e.cash_pct < 0) obs.push(['w', `Tiền mặt âm ${pfMoney(f.cash, f.fund.ccy)} — đang dùng vốn vay / margin.`]);
+  if (e.mdd != null && e.mdd <= -10) obs.push(['w', `Đã có lúc giảm ${num(-e.mdd, 1)}% từ đỉnh.`]);
+  if (e.alpha != null) obs.push([e.alpha >= 0 ? 'g' : 'w', `${e.alpha >= 0 ? 'Vượt' : 'Kém'} ${pfEsc(f.bench_name)} ${num(Math.abs(e.alpha), 2)} điểm % trong ${e.days} ngày.`]);
+  if (e.beta != null) obs.push(['', `Beta ${num(e.beta, 2)}: ${e.beta > 1.1 ? 'biến động mạnh hơn' : e.beta < 0.9 ? 'biến động nhẹ hơn' : 'biến động gần bằng'} ${pfEsc(f.bench_name)}.`]);
+  const losers = f.holdings.filter(h => h.pnl_pct != null && h.pnl_pct <= -10);
+  if (losers.length) obs.push(['w', `Đang lỗ ≥ 10%: ${losers.slice(0, 5).map(h => `${pfEsc(h.symbol)} ${pfPct(h.pnl_pct)}`).join(', ')}.`]);
+  if (e.obs < 6) obs.push(['', `Mới có ${e.obs} ngày NAV — các chỉ số biến động, beta sẽ có dần khi NAV được lưu mỗi ngày.`]);
+  document.getElementById('pfObs').innerHTML = obs.map(([c, t]) => `<li class="${c}">${t}</li>`).join('');
+  pfContrib(f); pfDD(f);
+}
+function pfContrib(f) {
+  const c = f.fund.ccy, box = document.getElementById('pfContrib');
+  let list = f.contrib.slice();
+  if (!list.length) { box.innerHTML = '<div class="faint" style="padding:24px 0;text-align:center">Chưa có tài sản.</div>'; return; }
+  if (list.length > 12) {   // gộp phần còn lại thành "Khác"
+    const rest = list.splice(11);
+    list.push({symbol: `Khác (${rest.length})`, total: rest.reduce((a, b) => a + b.total, 0), unreal: rest.reduce((a, b) => a + b.unreal, 0),
+               realized: rest.reduce((a, b) => a + b.realized, 0), div: rest.reduce((a, b) => a + b.div, 0), open: true});
+  }
+  const lo = Math.min(0, ...list.map(x => x.total)), hi = Math.max(0, ...list.map(x => x.total)), span = hi - lo || 1;
+  const z = (0 - lo) / span * 100;
+  box.innerHTML = list.map(x => {
+    const w = Math.abs(x.total) / span * 100, up = x.total >= 0;
+    const tip = `${x.symbol}: chưa thực hiện ${pfMoney(x.unreal, c, true)} · đã thực hiện ${pfMoney(x.realized, c, true)} · cổ tức ${pfMoney(x.div, c)}`;
+    return `<div class="pfcb" title="${pfEsc(tip)}"><b>${pfEsc(x.symbol)}${x.open ? '' : ' <small>đã bán</small>'}</b>
+      <div class="tr"><div class="z" style="left:${z}%"></div>${w > 0 ? `<i class="${up ? 'up' : 'dn'}" style="${up ? `left:${z}%` : `left:${z - w}%`};width:${Math.max(w, 0.8)}%"></i>` : ''}</div>
+      <span class="${pfCls(x.total)}">${pfMoney(x.total, c, true)}</span></div>`;
+  }).join('');
+}
+function pfDD(f) {
+  const box = document.getElementById('pfDD'), h = f.history.filter(x => x.u);
+  if (h.length < 2) { box.innerHTML = '<div class="faint" style="padding:30px 0;text-align:center">Cần từ 2 ngày NAV.</div>'; return; }
+  let peak = -Infinity;
+  const dd = h.map(x => { peak = Math.max(peak, x.u); return (x.u / peak - 1) * 100; });
+  const lo = Math.min(-1, ...dd) * 1.1, W = 400, H = 170, T = 8, B = H - 18;
+  const x = i => 30 + i * (W - 34) / (h.length - 1), y = v => T + v / lo * (B - T);
+  const line = dd.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
+  const step = (W - 34) / (h.length - 1);
+  const hits = dd.map((v, i) => `<rect x="${(x(i) - step / 2).toFixed(1)}" y="${T}" width="${step.toFixed(1)}" height="${B - T}" fill="transparent"><title>${h[i].d.split('-').reverse().join('/')}: ${v.toFixed(2)}% từ đỉnh</title></rect>`).join('');
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+    <line x1="30" x2="${W - 4}" y1="${y(0)}" y2="${y(0)}" stroke="#cfd6cc"/>
+    <line x1="30" x2="${W - 4}" y1="${y(lo / 1.1 / 2).toFixed(1)}" y2="${y(lo / 1.1 / 2).toFixed(1)}" stroke="#eef1ec" stroke-dasharray="3 3"/>
+    <text x="26" y="${y(0) + 4}" font-size="9.5" fill="#8a948f" text-anchor="end">0%</text>
+    <text x="26" y="${y(lo / 1.1) + 4}" font-size="9.5" fill="#8a948f" text-anchor="end">${(lo / 1.1).toFixed(1)}%</text>
+    <path d="${line}L${x(h.length - 1).toFixed(1)},${y(0)}L${x(0).toFixed(1)},${y(0)}Z" fill="var(--dn)" fill-opacity=".14"/>
+    <path d="${line}" fill="none" stroke="var(--dn)" stroke-width="2" stroke-linejoin="round"/>
+    <text x="30" y="${H - 3}" font-size="9.5" fill="#8a948f">${h[0].d.split('-').reverse().join('/')}</text>
+    <text x="${W - 4}" y="${H - 3}" font-size="9.5" fill="#8a948f" text-anchor="end">${h[h.length - 1].d.split('-').reverse().join('/')}</text>${hits}</svg>`;
+  document.getElementById('pfDDNote').textContent = `tối đa ${Math.min(...dd).toFixed(2)}% · hiện ${dd[dd.length - 1].toFixed(2)}%`;
 }
 function pfPick(id) {
   pfSel = id; try { localStorage.setItem('pfFund', id); } catch (e) {}
@@ -2810,6 +3217,8 @@ function renderVNSec() {
   // % theo kỳ đang chọn ở heatmap ngành: Ngày = % phiên, Tuần/Tháng/Năm = giá / gốc kỳ − 1.
   const P = heatPeriod;
   const all = (d.members[vnSec] || []).map(x => {
+    const lq = allQuotes['VN:' + x.sym];  // giá trực tiếp từ /stream (mới hơn bản tải 15 giây/lần)
+    if (lq && lq.price) x = {...x, price: lq.price / 1000, chg: lq.chg ?? x.chg};
     const b = P === 'd' ? null : (x.b || {})[P];
     return {...x, pc: P === 'd' ? x.chg : (b && x.price ? (x.price / b - 1) * 100 : null)};
   });
@@ -2882,6 +3291,9 @@ function connect() {
     if (lastRv !== null && snap.rv !== lastRv) refreshSections();
     lastRv = snap.rv;
     if (lastVv !== null && snap.vv !== lastVv) vnDirty = true;
+    if (!first && curPane === 'co-phieu' && !document.hidden && Object.keys(snap.quotes || {}).some(k => k.startsWith('VN:'))) {
+      try { renderVNSec(); } catch (e) { /* heatmap chưa sẵn sàng */ }
+    }
     lastVv = snap.vv;
   };
   es.onerror = () => setLive(false);  // EventSource tự kết nối lại

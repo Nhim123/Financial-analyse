@@ -255,6 +255,13 @@ def build(results: List[dict], news: Dict[str, dict], tone: Optional[dict],
 
     # ---------------- Tổng quan ----------------
     cards = [item(k) for k in CARD_KEYS if price(k)[0] is not None]
+    try:
+        from . import marketdata  # import muộn (marketdata import ngược nhiều module)
+        cdl = marketdata.candles([c["key"] for c in cards])
+    except Exception:  # noqa: BLE001 — thiếu nến vẫn hiển thị số
+        cdl = {}
+    for c in cards:
+        c["candles"] = cdl.get(c["key"], [])
     ticker = [{**item(k), "label": lb} for k, lb in TICKER if price(k)[0] is not None]
 
     # Heatmap ngành: % ngày lấy thẳng từ SSI; tuần/tháng/năm = giá hiện tại / đóng cửa phiên cuối
@@ -484,7 +491,7 @@ def build(results: List[dict], news: Dict[str, dict], tone: Optional[dict],
         age = n["age_hours"]
         return {"time": _vn_time(n["published"], age), "is_new": age is not None and age < 3,
                 "age": age if age is not None else 9999, "tag": tag[0], "tag_fg": tag[1], "tag_bg": tag[2],
-                "source": n["source_label"], "title": _clean(n["vi_title"]),
+                "source": n["source_label"], "title": _clean(n["vi_title"]), "orig": _clean(n["title"]),
                 "summary": _clean(n["vi_summary"] or n["summary"]),
                 "link": n["link"], "verified": n["verified"], "impact": n["impact"]["level"],
                 "impact_label": n["impact"].get("level_label", ""), "direction": n["impact"].get("direction", ""),
