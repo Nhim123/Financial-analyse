@@ -10,6 +10,10 @@
   10 USD), rút tiền thì mua lại — hiệu suất quỹ không bị méo bởi việc nạp/rút (như quỹ mở).
 - Lịch sử NAV lưu mỗi ngày (bảng pf_nav) kèm chỉ số tham chiếu (VN-Index cho quỹ VND, BTC cho quỹ USD).
 Giá giao dịch nhập theo đơn vị hiển thị như phần đánh giá lệnh (cổ phiếu VN: nghìn ₫, SJC: triệu ₫/lượng…).
+- Loại giao dịch theo nhóm sản phẩm: crypto = Spot / HĐTL, hàng hoá = Mua luôn / HĐTL (vàng SJC chỉ Mua
+  luôn), cổ phiếu VN & tài sản khác = Mua luôn. HĐTL (hợp đồng tương lai): Mua = mở / thêm vị thế
+  Long hoặc Short, Bán = đóng; chỉ trừ tiền ký quỹ (giá trị danh nghĩa / đòn bẩy) + phí, giá trị vị thế
+  = ký quỹ + lãi/lỗ theo chiều (Short lãi khi giá giảm). Vị thế HĐTL tách riêng với Spot cùng mã.
 """
 import math
 import re
@@ -24,6 +28,30 @@ TX_TYPES = {
     "dividend": "Cổ tức tiền", "bonus": "Cổ tức CP / thưởng", "fee": "Phí · thuế", "income": "Thu nhập khác",
 }
 _ASSET_TX = {"buy", "sell", "bonus"}
+MODES = {"spot": "Spot", "fut": "HĐTL", "own": "Mua luôn"}
+SIDES = {"long": "Long", "short": "Short"}
+_MAX_LEV = 125.0
+
+
+def modes_for(cls: Optional[str], key: Optional[str]) -> List[str]:
+    """Loại giao dịch hợp lệ theo nhóm sản phẩm (phần tử đầu = mặc định)."""
+    if cls == "crypto":
+        return ["spot", "fut"]
+    if cls == "commodity":
+        return ["own"] if key == "SJC" else ["fut", "own"]
+    return ["own"]
+
+
+def _hkey(key: str, mode: Optional[str], side: Optional[str]) -> str:
+    """Khoá vị thế: HĐTL tách riêng theo chiều, Spot / Mua luôn dùng chung mã tài sản."""
+    return f"{key}|F|{'S' if side == 'short' else 'L'}" if mode == "fut" else key
+
+
+def mode_label(t: dict) -> str:
+    if t.get("mode") == "fut":
+        lev = t.get("lev")
+        return f"HĐTL {SIDES.get(t.get('side') or 'long', 'Long')}" + (f" x{lev:g}" if lev else "")
+    return MODES.get(t.get("mode") or "", "")
 _START_UNIT = {"VND": 10000.0, "USD": 10.0}
 _DEF_BENCH = {"VND": "VNINDEX", "USD": "BTC"}
 BENCH_NAMES = {"VNINDEX": "VN-Index", "VN30": "VN30", "BTC": "Bitcoin", "SPX": "S&P 500", "XAU": "Vàng TG",
@@ -154,8 +182,37 @@ def transactions(fid: int) -> List[dict]:
 def _replay(txs: List[dict]) -> dict:
     cash = invested = units = realized = dividends = fees = income = 0.0
     hold: Dict[str, dict] = {}
+    flows: Dict[int, float] = {}   # tiền mặt vào (+) / ra (−) của từng giao dịch
     for t in txs:
         typ, amt = t["type"], t["amount"] or 0.0
+        cash0 = cash
+        if typ in _ASSET_TX and t.get("mode") == "fut":
+            h = hold.setdefault(_hkey(t["key"], "fut", t.get("side")), _new_hold(t))
+            qty, fee, gross = t["qty"] or 0.0, t["fee"] or 0.0, t["gross"] or 0.0
+            if typ == "buy":   # mở / thêm vị thế: chỉ khoá ký quỹ
+                margin = gross / max(1.0, t.get("lev") or 1.0)
+                cash -= margin + fee
+                h["qty"] += qty
+                h["cost"] += margin + fee
+                h["margin"] += margin
+                h["notional"] += gross
+                fees += fee
+            elif typ == "sell" and h["qty"] > 0:   # đóng (một phần) vị thế
+                frac = min(1.0, qty / h["qty"])
+                sign = -1.0 if h["side"] == "short" else 1.0
+                pnl = sign * (gross - h["notional"] * frac)
+                proceeds = h["margin"] * frac + pnl - fee
+                cost_part = h["cost"] * frac
+                h["realized"] += proceeds - cost_part
+                realized += proceeds - cost_part
+                for k in ("cost", "margin", "notional"):
+                    h[k] -= h[k] * frac
+                h["qty"] -= qty
+                cash += proceeds
+                fees += fee
+            h["last_price"] = t["price"] or h["last_price"]
+            flows[t["id"]] = cash - cash0
+            continue
         if typ == "deposit":
             cash += amt
             invested += amt
@@ -195,14 +252,17 @@ def _replay(txs: List[dict]) -> dict:
                 cash += proceeds
                 fees += fee
             h["last_price"] = t["price"] or h["last_price"]
+        if t.get("id") is not None:
+            flows[t["id"]] = cash - cash0
     return {"cash": cash, "invested": invested, "units": units, "realized": realized, "dividends": dividends,
-            "fees": fees, "income": income, "hold": hold}
+            "fees": fees, "income": income, "hold": hold, "flows": flows}
 
 
 def _new_hold(t: dict) -> dict:
     return {"key": t["key"], "symbol": t["symbol"], "name": t["name"], "cls": t["cls"], "unit": t["unit"],
             "accy": t["accy"], "mult": t["mult"] or 1.0, "qty": 0.0, "cost": 0.0, "realized": 0.0, "div": 0.0,
-            "last_price": None}
+            "last_price": None, "mode": t.get("mode") or (modes_for(t["cls"], t["key"])[0] if t["cls"] else "own"),
+            "side": t.get("side") or "long", "margin": 0.0, "notional": 0.0}
 
 
 def _value(f: dict, st: dict, q: dict, manual: Dict[str, float]) -> dict:
@@ -222,24 +282,36 @@ def _value(f: dict, st: dict, q: dict, manual: Dict[str, float]) -> dict:
         fx = _fx(h["accy"], fccy, q)
         value = h["qty"] * (price or 0) * h["mult"] * fx
         dchg = value * chg / (100 + chg) if chg is not None and chg > -100 else 0.0
+        fut = h["mode"] == "fut"
+        notional, avg_basis = value, h["cost"]
+        if fut:   # HĐTL: giá trị = ký quỹ + lãi/lỗ theo chiều vị thế
+            sign = -1.0 if h["side"] == "short" else 1.0
+            value = h["margin"] + sign * (notional - h["notional"])
+            dchg *= sign
+            avg_basis = h["notional"]
         mv += value
         day_pnl += dchg
         unreal += value - h["cost"]
         rows.append({"key": h["key"], "symbol": h["symbol"], "name": h["name"], "cls": h["cls"],
                      "cls_vi": CLS_VI.get(h["cls"], h["cls"]), "unit": h["unit"], "qty": h["qty"],
-                     "avg": h["cost"] / h["qty"] / h["mult"] / fx, "price": price, "chg": chg, "src": src,
+                     "mode": h["mode"], "mode_vi": mode_label({**h, "lev": round(h["notional"] / h["margin"], 1)
+                                                              if fut and h["margin"] > 0 else None}),
+                     "side": h["side"] if fut else None, "notional": notional if fut else None,
+                     "margin": h["margin"] if fut else None, "liq": fut and value <= 0,
+                     "avg": avg_basis / h["qty"] / h["mult"] / fx, "price": price, "chg": chg, "src": src,
                      "value": value, "cost": h["cost"], "pnl": value - h["cost"],
                      "pnl_pct": (value / h["cost"] - 1) * 100 if h["cost"] > 0 else None,
                      "realized": h["realized"], "div": h["div"], "day": dchg})
     nav = st["cash"] + mv
-    open_pnl = {r["key"]: r["pnl"] for r in rows}
+    open_pnl = {_hkey(r["key"], r["mode"], r["side"]): r["pnl"] for r in rows}
     contrib = []
-    for h in st["hold"].values():
-        unr = open_pnl.get(h["key"], 0.0)
+    for hk, h in st["hold"].items():
+        unr = open_pnl.get(hk, 0.0)
         tot = unr + h["realized"] + h["div"]
-        if abs(tot) > 1e-9 or h["key"] in open_pnl:
-            contrib.append({"symbol": h["symbol"], "cls": h["cls"], "unreal": unr, "realized": h["realized"],
-                            "div": h["div"], "total": tot, "open": h["key"] in open_pnl})
+        if abs(tot) > 1e-9 or hk in open_pnl:
+            sym = h["symbol"] + (f" · HĐTL {SIDES[h['side']]}" if h["mode"] == "fut" else "")
+            contrib.append({"symbol": sym, "cls": h["cls"], "unreal": unr, "realized": h["realized"],
+                            "div": h["div"], "total": tot, "open": hk in open_pnl})
     contrib.sort(key=lambda c: -c["total"])
     for r in rows:
         r["weight"] = r["value"] / nav * 100 if nav > 0 else None
@@ -286,6 +358,7 @@ def add_tx(fid: int, data: dict) -> dict:
     row = {"fund_id": fid, "day": day, "created_at": _now(), "type": typ, "key": None, "symbol": None,
            "name": None, "cls": None, "unit": None, "accy": None, "mult": None, "qty": None, "price": None,
            "gross": None, "fee": _num(data.get("fee")) or 0.0, "amount": None, "units": None,
+           "mode": None, "side": None, "lev": None,
            "note": str(data.get("note") or "").strip()[:300]}
     if row["fee"] < 0:
         return {"ok": False, "error": "Phí không được âm."}
@@ -295,10 +368,28 @@ def add_tx(fid: int, data: dict) -> dict:
             return {"ok": False, "error": "Nhập mã tài sản."}
         m = _asset_meta(sym, f["ccy"], q)
         # Mã đã có trong quỹ thì dùng lại thông tin cũ (giữ đúng đơn vị đã nhập trước đó).
-        m = {**m, **{k: st["hold"][m["key"]][k] for k in ("name", "cls", "unit", "accy", "mult")}} \
-            if m["key"] in st["hold"] else m
+        prev = next((h for h in st["hold"].values() if h["key"] == m["key"]), None)
+        m = {**m, **{k: prev[k] for k in ("name", "cls", "unit", "accy", "mult")}} if prev else m
         row.update({k: m[k] for k in ("key", "symbol", "name", "cls", "unit", "accy", "mult")})
     if typ in _ASSET_TX:
+        allowed = modes_for(row["cls"], row["key"])
+        mode = str(data.get("mode") or "") or allowed[0]
+        if typ == "bonus" and mode == "fut":
+            mode = next((x for x in allowed if x != "fut"), "own")
+        if mode not in allowed:
+            return {"ok": False, "error": f"{CLS_VI.get(row['cls'], 'Tài sản này')} ({row['symbol']}) chỉ ghi được: "
+                                          + ", ".join(MODES[x] for x in allowed) + "."}
+        row["mode"] = mode
+        if mode == "fut":
+            row["side"] = "short" if str(data.get("side") or "") == "short" else "long"
+            pos = st["hold"].get(_hkey(row["key"], "fut", row["side"]))
+            if typ == "sell":
+                row["lev"] = round(pos["notional"] / pos["margin"], 2) if pos and pos["margin"] > 0 else None
+            else:
+                lev = _num(data.get("lev"))
+                if not lev or lev < 1 or lev > _MAX_LEV:
+                    return {"ok": False, "error": f"Đòn bẩy HĐTL từ 1 đến {_MAX_LEV:g}."}
+                row["lev"] = lev
         qty = _num(data.get("qty"))
         if not qty or qty <= 0:
             return {"ok": False, "error": "Khối lượng phải lớn hơn 0."}
@@ -313,12 +404,18 @@ def add_tx(fid: int, data: dict) -> dict:
                 return {"ok": False, "error": "Nhập giá giao dịch."}
             row["price"] = price
             row["gross"] = qty * price * row["mult"] * _fx(row["accy"], f["ccy"], q)
+        fut = row["mode"] == "fut"
         if typ == "sell":
-            have = st["hold"].get(row["key"], {}).get("qty", 0.0)
+            have = st["hold"].get(_hkey(row["key"], row["mode"], row["side"]), {}).get("qty", 0.0)
             if qty > have + 1e-9:
-                return {"ok": False, "error": f"Quỹ chỉ đang có {have:g} {row['symbol']}."}
-        if typ == "buy" and row["gross"] + row["fee"] > st["cash"] + 1e-6 and not data.get("allow_negative"):
-            return {"ok": False, "need_cash": row["gross"] + row["fee"] - st["cash"],
+                what = f"vị thế HĐTL {SIDES[row['side']]} " if fut else ""
+                return {"ok": False, "error": f"Quỹ chỉ đang có {what}{have:g} {row['symbol']}."}
+        need = (row["gross"] / row["lev"] if fut else row["gross"]) + row["fee"] if typ == "buy" else 0.0
+        if typ == "buy" and need > st["cash"] + 1e-6 and not data.get("allow_negative"):
+            if fut:
+                return {"ok": False, "need_cash": need - st["cash"],
+                        "error": "Tiền mặt không đủ ký quỹ + phí cho vị thế HĐTL — ghi thêm Nạp tiền hoặc giảm khối lượng."}
+            return {"ok": False, "need_cash": need - st["cash"],
                     "error": "Tiền mặt của quỹ không đủ — ghi thêm giao dịch Nạp tiền trước (hoặc tích "
                              "'cho phép âm tiền' nếu mua bằng margin)."}
     else:
@@ -471,15 +568,17 @@ def overview() -> dict:
             b1 = (q.get(f["bench"]) or {}).get("price")
             bench_ret = (b1 / b0 - 1) * 100 if b0 and b1 else None
         txs = transactions(f["id"])
+        flows = _replay(txs)["flows"]
         out.append({**s, "eval": evaluate(s, hist, bench_ret), "alloc": _alloc(s["holdings"], s["cash"], s["nav"]), "to_vnd": to_vnd,
                     "bench_name": BENCH_NAMES.get(f.get("bench") or "", f.get("bench")), "bench_ret": bench_ret,
                     "since": hist[0]["day"] if hist else None,
                     "history": [{"d": h["day"], "nav": h["nav"], "inv": h["invested"],
                                  "u": h["nav"] / h["units"] if h["units"] else None, "b": h["bench"]} for h in hist],
-                    "tx": [{**t, "type_vi": TX_TYPES.get(t["type"], t["type"])} for t in txs[::-1][:200]]})
+                    "tx": [{**t, "type_vi": TX_TYPES.get(t["type"], t["type"]), "mode_vi": mode_label(t),
+                            "cash": flows.get(t["id"])} for t in txs[::-1][:200]]})
     tot["pnl_pct"] = (tot["nav"] / tot["invested"] - 1) * 100 if tot["invested"] > 0 else None
     tot["day_pct"] = tot["day"] / (tot["nav"] - tot["day"]) * 100 if tot["nav"] - tot["day"] > 0 else None
-    return {"funds": out, "total": tot, "usdvnd": risk.usdvnd(q), "tx_types": TX_TYPES,
+    return {"funds": out, "total": tot, "usdvnd": risk.usdvnd(q), "tx_types": TX_TYPES, "modes": MODES,
             "benches": BENCH_NAMES, "updated": _now()}
 
 

@@ -79,7 +79,7 @@ Sau khi chạy (cách nào cũng được), mở trình duyệt: **http://localh
     nhóm thị trường (điểm nghiêng co lại khi ít tin mang tín hiệu). Nút Quay lại của trình duyệt
     đưa về Tổng quan.
   - **Cổ phiếu Việt Nam** — bảng giá rổ VN30 (xếp theo giá trị khớp lệnh), độ rộng thị trường,
-    thanh khoản phiên so với TB20, dòng tiền chủ động, khối ngoại ròng, heatmap ngành → bấm ngành
+    thanh khoản phiên so với TB20, dòng tiền chủ động, khối ngoại ròng, chỉ số ngành (xếp hạng theo %, đường giá của kỳ + thanh % hai phía quanh 0) → bấm ngành
     (hoặc chọn tên ngành) để xem heatmap cổ phiếu thành viên (ô theo giá trị khớp lệnh, màu theo %
     phiên), tin VN. Ngoài giờ: khi SSI đã xoá số liệu để chuẩn bị phiên mới, hiển thị **kết quả phiên
     trước** (lưu lúc đóng cửa ở kv `vn_last_session`; máy tắt lúc đóng cửa thì dựng lại từ nến ngày SSI
@@ -101,6 +101,11 @@ Sau khi chạy (cách nào cũng được), mở trình duyệt: **http://localh
     RRG: Dẫn dắt / Cải thiện / Suy yếu / Tụt hậu); độ rộng, khẩu vị rủi ro (nhóm tấn công XLK·XLY·XLC
     so với phòng thủ XLP·XLU·XLV), ngành dẫn đầu / tụt hậu. Danh sách cổ phiếu mỗi ngành nằm trong
     `app/us_market.py` (`MEMBERS`). Yahoo không có API chính thức nên nguồn có thể thay đổi.
+  - **Cài đặt** (nút ⚙ trên thanh công cụ) — gom mọi tuỳ chọn: Quản lý vốn & margin (quy mô vốn, rủi ro
+    tối đa, phí, tỷ lệ margin SSI / Binance + tỷ lệ trực tiếp từ sàn), Thông báo Telegram (trạng thái, cấu hình
+    đang dùng từ .env, gửi tin thử / bản tin / xem tóm tắt hôm qua), Quỹ · danh mục (sửa / tạo quỹ), Giao diện
+    (màn mở mặc định, kỳ thống kê Cổ phiếu VN / CK Mỹ, toàn màn hình, đặt lại tuỳ chọn hiển thị) và Hệ thống
+    (chu kỳ cập nhật, số nguồn, /health).
   - **Danh mục** — quản lý quỹ / danh mục đầu tư **nhập tay** (không kết nối tài khoản sàn): nhiều quỹ
     (vd CK Việt Nam · SSI theo VND, Crypto · Binance theo USD), giao dịch Nạp / Rút tiền, Mua / Bán, Cổ tức
     tiền, Cổ tức cổ phiếu / thưởng, Phí · thuế, Thu nhập khác. Giá vốn bình quân (gồm phí), lãi/lỗ chưa / đã
@@ -108,6 +113,11 @@ Sau khi chạy (cách nào cũng được), mở trình duyệt: **http://localh
     (cổ phiếu VN, vàng, dầu, crypto…), tài sản ngoài danh sách (chứng chỉ quỹ, trái phiếu, tiết kiệm…) cập nhật
     giá tay. NAV / chứng chỉ quỹ (nạp/rút không làm méo hiệu suất) và biểu đồ so với VN-Index / BTC… — NAV
     lưu tự động mỗi ngày. Xoá giao dịch nhập sai là số liệu tự tính lại. 
+    **Loại giao dịch** theo nhóm sản phẩm: crypto = Spot / HĐTL, hàng hoá = HĐTL / Mua luôn (vàng SJC chỉ
+    Mua luôn), cổ phiếu VN & tài sản khác = Mua luôn. HĐTL ghi chiều Long / Short và đòn bẩy: mở vị thế chỉ
+    trừ ký quỹ (danh nghĩa / đòn bẩy) + phí, giá trị vị thế = ký quỹ ± lãi/lỗ theo chiều, đóng vị thế trả lại
+    ký quỹ ± lãi/lỗ; form hiện giá trị danh nghĩa, ký quỹ và giá thanh lý ước tính. Lệnh có đòn bẩy từ
+    Đánh giá lệnh được điền sẵn thành HĐTL.
     **Đánh giá danh mục**: biểu đồ radar so sánh các quỹ theo 6 tiêu chí (hiệu suất, vượt chỉ số, ổn định,
     chống sụt giảm, đa dạng hoá, chọn mã · điểm 0–100), bảng chỉ số (biến động năm hoá, sụt giảm tối đa,
     lợi nhuận / biến động, beta, số mã hiệu dụng, tỷ trọng mã lớn nhất…), nhận xét mô tả, biểu đồ đóng góp
@@ -132,7 +142,7 @@ Sau khi chạy (cách nào cũng được), mở trình duyệt: **http://localh
     chiều, thuế bán 0,1% (cổ phiếu VN) và lãi vay margin / funding Futures theo số ngày giữ lệnh (chỉnh được,
     mặc định 3 ngày cổ phiếu, 1 ngày coin). Bảng chi tiết từng khoản, giá hoà vốn sau phí & thuế, tỷ lệ
     lời/lỗ thực và tỷ lệ thắng tối thiểu để không lỗ. Chưa nhập khối lượng thì tính theo khối lượng tối đa
-    theo cài đặt. Phí %/chiều (cổ phiếu VN 0,15%, Binance Spot 0,1%, Futures 0,05%) chỉnh trong Cài đặt quản lý vốn.
+    theo cài đặt. Phí %/chiều (cổ phiếu VN 0,15%, Binance Spot 0,1%, Futures 0,05%) chỉnh ở Cài đặt → Quản lý vốn & margin.
   - **Gợi ý cắt lỗ / chốt lời tham chiếu** (`app/levels.py`, nến ngày SSI / Binance / Yahoo; SJC theo
     biến động % vàng thế giới): ATR(14), hỗ trợ/kháng cự fractal 60 phiên. Lệnh mới — cắt lỗ dưới hỗ trợ gần
     nhất 0,25×ATR (hoặc 1,5×ATR), chốt lời 2R hoặc ngay trước kháng cự trong 1,5–3R, mốc 1,5R/2R/3R, khối
@@ -303,7 +313,7 @@ app/
   fedwatch.py        # kỳ vọng lãi suất Fed theo phương pháp CME FedWatch (ZQ futures, EFFR, lịch FOMC)
   portfolio.py       # quản lý quỹ / danh mục nhập tay: giao dịch, giá vốn, NAV/ccq, lịch sử NAV
   week_ahead.py      # lịch tuần tới + diễn biến quốc tế, gửi Telegram tối Chủ nhật, lệnh /lichtuan
-  margin_rates.py    # funding Binance Futures + lãi vay Binance Margin trực tiếp (Cài đặt quản lý vốn)
+  margin_rates.py    # funding Binance Futures + lãi vay Binance Margin trực tiếp (Cài đặt → Quản lý vốn & margin)
   storage.py         # SQLite + audit trail (readings / verifications / news)
   notifier.py        # gửi Telegram: cảnh báo tức thời + bản tin định kỳ
   pipeline.py        # thu thập -> kiểm chứng -> lưu -> dịch -> thông báo

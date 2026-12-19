@@ -264,15 +264,19 @@ def build(results: List[dict], news: Dict[str, dict], tone: Optional[dict],
         c["candles"] = cdl.get(c["key"], [])
     ticker = [{**item(k), "label": lb} for k, lb in TICKER if price(k)[0] is not None]
 
-    # Heatmap ngành: % ngày lấy thẳng từ SSI; tuần/tháng/năm = giá hiện tại / đóng cửa phiên cuối
-    # trước kỳ − 1 (giao diện tự tính lại khi giá đổi và khi chuyển kỳ).
+    # Chỉ số ngành: % ngày lấy thẳng từ SSI; tuần/tháng/năm = giá hiện tại / đóng cửa phiên cuối
+    # trước kỳ − 1 (giao diện tự tính lại khi giá đổi và khi chuyển kỳ). line = đường giá: d = giá
+    # đóng nến 15 phút trong phiên, h = đóng cửa ngày ~1 năm (giao diện cắt theo kỳ đang xem).
     sector_base = market.get("sector_base", {})
+    sector_line, sparks = market.get("sector_line", {}), market.get("spark", {})
     sectors = []
     for code, name in VN_SECTORS:
         s = q.get(f"SEC:{code}")
         if s:
             sectors.append({"key": f"SEC:{code}", "name": name, "code": code, "chg": s.get("chg"),
-                            "price": s["price"], "base": sector_base.get(code, {}), **_heat(s.get("chg"))})
+                            "price": s["price"], "base": sector_base.get(code, {}), **_heat(s.get("chg")),
+                            "line": {"d": [round(v, 2) for v in sparks.get(f"SEC:{code}", [])],
+                                     "h": sector_line.get(code, [])}})
 
     # Top movers: Thế giới | VN30 | HNX30 (+ HOSE trong pop-up "Xem tất cả")
     def vn_row(sym: str) -> Optional[dict]:

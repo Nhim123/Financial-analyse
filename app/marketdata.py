@@ -32,7 +32,7 @@ _COINS = CRYPTO + EXTRA_CRYPTO
 
 _lock = threading.Lock()
 _data: dict = {"bank": {}, "bank_ts": None, "calendar": [], "caps": {}, "spark": {},
-               "btc": [], "vn_days": [], "sector_base": {}, "candles": {}, "errors": {}}
+               "btc": [], "vn_days": [], "sector_base": {}, "sector_line": {}, "candles": {}, "errors": {}}
 _samples: Dict[str, Deque[float]] = {}
 _last: Dict[str, float] = {}
 _SAMPLE_LEN = 48  # 48 mẫu × 5 phút = 4 giờ
@@ -285,10 +285,12 @@ def _period_starts(today: date) -> Dict[str, date]:
             "y": today.replace(month=1, day=1)}
 
 
-def _period_bases(client, symbols: List[str], scale: float = 1.0) -> Dict[str, dict]:
+def _period_bases(client, symbols: List[str], scale: float = 1.0,
+                  series: Optional[dict] = None) -> Dict[str, dict]:
     """Giá đóng cửa gốc theo tuần/tháng/năm (SSI nến ngày): phiên cuối TRƯỚC ngày đầu kỳ.
     % kỳ = giá trực tiếp / giá gốc − 1 (tính ở giao diện để cập nhật liên tục trong phiên).
-    scale: quy giá nến về đơn vị giá trực tiếp (cổ phiếu: nến nghìn đồng -> đồng = 1000)."""
+    scale: quy giá nến về đơn vị giá trực tiếp (cổ phiếu: nến nghìn đồng -> đồng = 1000).
+    series: nếu có, nhận thêm chuỗi đóng cửa ~1 năm [[ngày ISO, giá], ...] của từng mã."""
     starts = _period_starts(datetime.now(_VN_TZ).date())
     with ThreadPoolExecutor(max_workers=6) as pool:
         futs = {s: pool.submit(_ssi_chart, client, s, "1D", 400) for s in symbols}
@@ -300,6 +302,8 @@ def _period_bases(client, symbols: List[str], scale: float = 1.0) -> Dict[str, d
             continue
         closes = [(datetime.fromtimestamp(t, _VN_TZ).date(), float(c) * scale)
                   for t, c in zip(d.get("t", []), d.get("c", [])) if c]
+        if series is not None and closes:
+            series[sym] = [[d.isoformat(), round(c, 2)] for d, c in closes[-260:]]
         per = {}
         for p, start in starts.items():
             before = [x for x in closes if x[0] < start]
@@ -313,10 +317,12 @@ def _period_bases(client, symbols: List[str], scale: float = 1.0) -> Dict[str, d
 
 
 def _sector_hist(client) -> None:
-    """Gốc tuần/tháng/năm cho heatmap chỉ số ngành HOSE."""
-    bases = _period_bases(client, [code for code, _ in VN_SECTORS])
+    """Gốc tuần/tháng/năm + chuỗi đóng cửa ngày (đường giá theo kỳ) cho chỉ số ngành HOSE."""
+    series: dict = {}
+    bases = _period_bases(client, [code for code, _ in VN_SECTORS], series=series)
     with _lock:
         _data["sector_base"].update(bases)
+        _data["sector_line"].update(series)
 
 
 def _intraday(client, symbol: str) -> List[float]:
@@ -340,6 +346,7 @@ def _vn_sparks(client) -> None:
                       key=lambda s: q[f"VN:{s}"]["chg"])
         picks.update(rows[:5] + rows[-5:])
     targets.update({f"VN:{s}": s for s in picks})
+    targets.update({f"SEC:{code}": code for code, _ in VN_SECTORS})  # đường giá trong phiên của ngành
     with ThreadPoolExecutor(max_workers=6) as pool:
         futs = {k: pool.submit(_intraday, client, sym) for k, sym in targets.items()}
     spark = {}

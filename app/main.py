@@ -18,6 +18,7 @@ from . import (fedwatch, homepage, live, marketdata, news_service, notifier, rec
 from .config import (COLLECT_INTERVAL_SECONDS, LIVE_INTERVAL_SECONDS, MARKET_INTERVAL_SECONDS,
                      NEWS_SOURCES, SOURCES, TELEGRAM_BATCH_MINUTES, TELEGRAM_DIGEST_HOURS, TELEGRAM_ENABLED,
                      TELEGRAM_RECAP_HOUR, VN_LIVE_INTERVAL_SECONDS, VN_SECTORS)
+from . import config as cfg
 from .pipeline import last_summary, run_pipeline
 
 templates = Jinja2Templates(directory=os.path.join(os.path.dirname(__file__), "templates"))
@@ -127,6 +128,14 @@ def home(request: Request):
         "journal": trades.journal_view(),
         "recap_hour": TELEGRAM_RECAP_HOUR,
         "assets": risk.asset_list(),
+        # Màn Cài đặt: các tuỳ chọn đặt trong .env (chỉ hiển thị, sửa ở .env rồi khởi động lại).
+        "cfg": {"collect_min": COLLECT_INTERVAL_SECONDS // 60, "live_s": LIVE_INTERVAL_SECONDS,
+                "market_s": MARKET_INTERVAL_SECONDS, "vn_live_s": VN_LIVE_INTERVAL_SECONDS,
+                "tg_batch": TELEGRAM_BATCH_MINUTES, "tg_digest": TELEGRAM_DIGEST_HOURS,
+                "tg_recap": TELEGRAM_RECAP_HOUR, "tg_silent": cfg.TELEGRAM_SILENT_HOURS,
+                "tg_move": cfg.TELEGRAM_MOVE_PCT, "tg_mode": cfg.TELEGRAM_NEWS_MODE,
+                "tg_groups": cfg.TELEGRAM_NEWS_GROUPS, "tg_verified": cfg.TELEGRAM_NEWS_REQUIRE_VERIFIED,
+                "tg_age": cfg.TELEGRAM_NEWS_MAX_AGE_HOURS, "tg_max_news": cfg.TELEGRAM_MAX_NEWS_PER_ALERT},
     })
     # Nén gzip riêng trang chủ (không dùng GZipMiddleware vì nó sẽ gom luồng SSE /stream).
     if "gzip" in request.headers.get("accept-encoding", ""):

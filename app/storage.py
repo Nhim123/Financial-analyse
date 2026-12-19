@@ -89,7 +89,8 @@ def _init(conn: sqlite3.Connection) -> None:
     )
     # Bổ sung cột cho database tạo từ phiên bản cũ.
     for table, col, typ in (("readings", "day_chg", "REAL"), ("verifications", "day_chg_pct", "REAL"),
-                            ("trades", "leverage", "REAL"), ("trades", "margin_json", "TEXT")):
+                            ("trades", "leverage", "REAL"), ("trades", "margin_json", "TEXT"),
+                            ("pf_tx", "mode", "TEXT"), ("pf_tx", "side", "TEXT"), ("pf_tx", "lev", "REAL")):
         cols = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
         if col not in cols:
             conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
