@@ -47,6 +47,18 @@ def _hkey(key: str, mode: Optional[str], side: Optional[str]) -> str:
     return f"{key}|F|{'S' if side == 'short' else 'L'}" if mode == "fut" else key
 
 
+# Nhóm sản phẩm (tab trong mỗi quỹ): mỗi vị thế / giao dịch thuộc đúng một nhóm.
+PRODUCTS = {"vn": "Chứng khoán VN", "spot": "Coin Spot", "fut": "HĐTL", "gold": "Vàng · hàng hoá", "other": "Tài sản khác"}
+
+
+def product_of(cls: Optional[str], mode: Optional[str]) -> Optional[str]:
+    if not cls:
+        return None
+    if mode == "fut":
+        return "fut"
+    return {"vn": "vn", "crypto": "spot", "commodity": "gold"}.get(cls, "other")
+
+
 def mode_label(t: dict) -> str:
     if t.get("mode") == "fut":
         lev = t.get("lev")
@@ -293,6 +305,7 @@ def _value(f: dict, st: dict, q: dict, manual: Dict[str, float]) -> dict:
         day_pnl += dchg
         unreal += value - h["cost"]
         rows.append({"key": h["key"], "symbol": h["symbol"], "name": h["name"], "cls": h["cls"],
+                     "prod": product_of(h["cls"], h["mode"]),
                      "cls_vi": CLS_VI.get(h["cls"], h["cls"]), "unit": h["unit"], "qty": h["qty"],
                      "mode": h["mode"], "mode_vi": mode_label({**h, "lev": round(h["notional"] / h["margin"], 1)
                                                               if fut and h["margin"] > 0 else None}),
@@ -313,6 +326,21 @@ def _value(f: dict, st: dict, q: dict, manual: Dict[str, float]) -> dict:
             contrib.append({"symbol": sym, "cls": h["cls"], "unreal": unr, "realized": h["realized"],
                             "div": h["div"], "total": tot, "open": hk in open_pnl})
     contrib.sort(key=lambda c: -c["total"])
+    # Tổng hợp theo nhóm sản phẩm: giá trị, vốn, lãi/lỗ chưa / đã thực hiện, cổ tức, hôm nay.
+    products = {p: {"value": 0.0, "cost": 0.0, "unreal": 0.0, "realized": 0.0, "div": 0.0, "day": 0.0,
+                    "open": 0, "margin": 0.0, "notional": 0.0} for p in PRODUCTS}
+    for r in rows:
+        p = products[r["prod"]]
+        p["value"] += r["value"]; p["cost"] += r["cost"]; p["unreal"] += r["pnl"]; p["day"] += r["day"]
+        p["open"] += 1
+        if r["mode"] == "fut":
+            p["margin"] += r["margin"] or 0.0; p["notional"] += r["notional"] or 0.0
+    for h in st["hold"].values():
+        p = products[product_of(h["cls"], h["mode"]) or "other"]
+        p["realized"] += h["realized"]; p["div"] += h["div"]
+    for p in products.values():
+        p["total"] = p["unreal"] + p["realized"] + p["div"]
+        p["pnl_pct"] = p["unreal"] / p["cost"] * 100 if p["cost"] > 0 else None
     for r in rows:
         r["weight"] = r["value"] / nav * 100 if nav > 0 else None
     rows.sort(key=lambda r: -r["value"])
@@ -324,7 +352,7 @@ def _value(f: dict, st: dict, q: dict, manual: Dict[str, float]) -> dict:
             "unreal": unreal, "realized": st["realized"], "dividends": st["dividends"], "fees": st["fees"],
             "income": st["income"], "day": day_pnl,
             "day_pct": day_pnl / (nav - day_pnl) * 100 if nav - day_pnl > 0 else None, "holdings": rows,
-            "contrib": contrib}
+            "contrib": contrib, "products": products}
 
 
 def state(fid: int, q: Optional[dict] = None) -> Optional[dict]:
@@ -575,10 +603,13 @@ def overview() -> dict:
                     "history": [{"d": h["day"], "nav": h["nav"], "inv": h["invested"],
                                  "u": h["nav"] / h["units"] if h["units"] else None, "b": h["bench"]} for h in hist],
                     "tx": [{**t, "type_vi": TX_TYPES.get(t["type"], t["type"]), "mode_vi": mode_label(t),
+                            "prod": product_of(t["cls"], t.get("mode") or (modes_for(t["cls"], t["key"])[0]
+                                                                           if t["cls"] else None)),
                             "cash": flows.get(t["id"])} for t in txs[::-1][:200]]})
     tot["pnl_pct"] = (tot["nav"] / tot["invested"] - 1) * 100 if tot["invested"] > 0 else None
     tot["day_pct"] = tot["day"] / (tot["nav"] - tot["day"]) * 100 if tot["nav"] - tot["day"] > 0 else None
     return {"funds": out, "total": tot, "usdvnd": risk.usdvnd(q), "tx_types": TX_TYPES, "modes": MODES,
+            "products": PRODUCTS,
             "benches": BENCH_NAMES, "updated": _now()}
 
 

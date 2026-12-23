@@ -495,6 +495,16 @@
   .pftabs button small { display:block; font:400 11px/1.3 'IBM Plex Mono'; color:var(--mut); margin-top:3px; }
   .pftabs button.on { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-a06); }
   .pftabs button.add { border-style:dashed; color:var(--accent); }
+  .pfprod { position:relative; display:flex; gap:4px; margin-top:10px; padding:4px; background:#fff; border:1px solid var(--card-bd);
+            border-radius:12px; overflow-x:auto; scrollbar-width:none; }
+  .pfprod::-webkit-scrollbar { display:none; }
+  .pfprod button { flex:1 0 auto; border:0; background:transparent; border-radius:9px; padding:7px 12px; cursor:pointer;
+                   font:600 12.5px/1.2 'IBM Plex Sans'; color:var(--tab); text-align:left; white-space:nowrap; }
+  .pfprod button:hover { background:var(--bg3); }
+  .pfprod button.on { background:var(--accent); color:#fff; }
+  .pfprod button small { display:block; font:400 10.5px/1.3 'IBM Plex Mono'; opacity:.8; margin-top:2px; }
+  .pfprod button.on small .up, .pfprod button.on small .dn { color:#fff; }
+  .pftxhint { margin:-2px 0 8px; }
   .pfkpi { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px 14px; padding:15px 18px; }
   .pfkpi .v { font:700 16px/1.2 'IBM Plex Mono'; color:var(--ink); margin-top:5px; }
   .pfkpi .big { font-size:20px; }
@@ -1490,6 +1500,7 @@ data-news='{{ {"title": n.title, "orig": n.orig or "", "summary": n.summary, "ti
     </div>
     <section class="card pfsum" id="pfTotal"><div class="faint">Đang tải danh mục…</div></section>
     <div class="pftabs" id="pfTabs"></div>
+    <div class="pfprod" id="pfProd" role="tablist" aria-label="Sản phẩm trong quỹ"></div>
     <div class="pfgrid">
       <div class="pfcol">
         <section class="card box" id="pfFundBox" hidden>
@@ -1508,7 +1519,9 @@ data-news='{{ {"title": n.title, "orig": n.orig or "", "summary": n.summary, "ti
           </form>
         </section>
         <section class="card box" id="pfTxBox" hidden>
-          <div class="cardhead"><span class="ct sm">Ghi giao dịch</span><span class="faint" id="pfTxFund"></span></div>
+          <div class="cardhead"><span class="ct sm" id="pfTxTitle">Ghi giao dịch</span><span class="faint" id="pfTxFund"></span></div>
+          <div class="faint pftxhint" id="pfTxHint" hidden></div>
+          <datalist id="pfassets"></datalist>
           <form class="oform" id="pfTxForm" autocomplete="off" onsubmit="pfAddTx(); return false;">
             <div class="ogrid">
               <label>Loại <select id="pf-type" onchange="pfTxFields()"></select></label>
@@ -1547,6 +1560,7 @@ data-news='{{ {"title": n.title, "orig": n.orig or "", "summary": n.summary, "ti
       </div>
       <div class="pfcol">
         <section class="card" id="pfKpiBox" hidden><div class="pfkpi" id="pfKpi"></div></section>
+        <section class="card" id="pfProdBox" hidden><div class="pfkpi" id="pfProdKpi"></div></section>
         <section class="card box" id="pfEvalBox" hidden>
           <div class="cardhead"><span class="ct sm">Đánh giá danh mục</span><span class="faint">so sánh các quỹ · điểm 0–100, càng ra ngoài càng tốt</span></div>
           <div class="pfeval">
@@ -2010,7 +2024,7 @@ async function setTgTest(btn) {
 }
 function setReset() {
   if (!confirm('Đặt lại mọi tuỳ chọn hiển thị (màn mở, kỳ thống kê, nhóm và quỹ đang chọn) về mặc định? Dữ liệu quỹ, giao dịch và cài đặt vốn giữ nguyên.')) return;
-  try { ['tab', 'startTab', 'heatPeriod', 'moverGroup', 'pfFund', 'usPeriod', 'usSector', 'vnSector'].forEach(k => localStorage.removeItem(k)); } catch (e) {}
+  try { ['tab', 'startTab', 'heatPeriod', 'moverGroup', 'pfFund', 'pfProd', 'usPeriod', 'usSector', 'vnSector'].forEach(k => localStorage.removeItem(k)); } catch (e) {}
   document.cookie = 'vnp=; path=/; max-age=0; SameSite=Lax';
   location.href = location.pathname + '#cai-dat';
   location.reload();
@@ -2977,8 +2991,10 @@ function renderPF() {
   const f = pfCur(), has = !!f;
   ['pfTxBox', 'pfAllocBox', 'pfKpiBox', 'pfEvalBox', 'pfDuo', 'pfChartBox', 'pfHoldBox', 'pfTxListBox'].forEach(id => document.getElementById(id).hidden = !has);
   document.getElementById('pfEmpty').hidden = has || !document.getElementById('pfFundBox').hidden;
+  document.getElementById('pfProd').hidden = !has;
   if (!has) return;
   const c = f.fund.ccy;
+  pfProdRender(f);
   document.getElementById('pfTxFund').textContent = f.fund.name + ' · ' + c;
   document.getElementById('pf-amount').placeholder = c === 'USD' ? 'vd 1,250.50' : 'vd 50.000.000';
   moneyRefresh();
@@ -2999,7 +3015,7 @@ function renderPF() {
   pfChart(f);
   try { pfEval(f); } catch (e) { console.error(e); }
   // Nắm giữ
-  const hs = f.holdings;
+  const hs = pfProd === 'all' ? f.holdings : f.holdings.filter(h => h.prod === pfProd);
   document.getElementById('pfHold').innerHTML = hs.length ? `<thead><tr><th>Mã</th><th>Loại</th><th class="r">KL</th><th class="r">Giá vốn TB</th><th class="r">Giá hiện tại</th>
       <th class="r">Giá trị</th><th class="r">Tỷ trọng</th><th class="r">Lãi / lỗ</th><th class="r">Hôm nay</th></tr></thead><tbody>` +
     hs.map(h => {
@@ -3017,11 +3033,12 @@ function renderPF() {
         <td class="r mono ${pfCls(h.pnl)}">${pfMoney(h.pnl, c, true)}<div>${pfPct(h.pnl_pct)}</div></td>
         <td class="r mono ${pfCls(h.day)}">${h.chg != null ? pfMoney(h.day, c, true) : '—'}</td></tr>`;
     }).join('') + '</tbody>'
-    : '<tbody><tr><td class="faint">Chưa nắm giữ tài sản nào — ghi giao dịch Nạp tiền rồi Mua.</td></tr></tbody>';
+    : `<tbody><tr><td class="faint">${pfProd === 'all' ? 'Chưa nắm giữ tài sản nào — ghi giao dịch Nạp tiền rồi Mua.' : 'Chưa có vị thế ' + PF_PRODS[pfProd].n + ' — tạo lệnh ở form bên trái.'}</td></tr></tbody>`;
+  const txs = pfProd === 'all' ? f.tx : f.tx.filter(x => x.prod === pfProd);
   // Giao dịch
-  document.getElementById('pfTx').innerHTML = f.tx.length ? `<thead><tr><th>Ngày</th><th>Loại</th><th>Mã</th><th class="r">KL</th><th class="r">Giá</th>
+  document.getElementById('pfTx').innerHTML = txs.length ? `<thead><tr><th>Ngày</th><th>Loại</th><th>Mã</th><th class="r">KL</th><th class="r">Giá</th>
       <th class="r">Phí</th><th class="r">Tiền</th><th>Ghi chú</th><th></th></tr></thead><tbody>` +
-    f.tx.map(x => {
+    txs.map(x => {
       const money = x.amount != null ? x.amount : (x.gross || 0);
       const sign = ['deposit', 'sell', 'dividend', 'income'].includes(x.type) ? 1 : (['withdraw', 'buy', 'fee'].includes(x.type) ? -1 : 0);
       const flow = x.mode === 'fut' && x.cash != null;   // HĐTL: tiền thực ra/vào = ký quỹ ± lãi/lỗ
@@ -3032,7 +3049,7 @@ function renderPF() {
         <td class="faint" style="white-space:normal;max-width:220px">${pfEsc(x.note || '')}</td>
         <td><button class="pfx" title="Xoá giao dịch" onclick="pfDelTx(${x.id})">✕</button></td></tr>`;
     }).join('') + '</tbody>'
-    : '<tbody><tr><td class="faint">Chưa có giao dịch.</td></tr></tbody>';
+    : `<tbody><tr><td class="faint">${pfProd === 'all' ? 'Chưa có giao dịch.' : 'Chưa có lệnh ' + PF_PRODS[pfProd].n + '.'}</td></tr></tbody>`;
 }
 function pfChart(f) {
   const box = document.getElementById('pfChart'), note = document.getElementById('pfChartNote');
@@ -3217,6 +3234,7 @@ async function orderToPF() {
 }
 function pfApplyPending() {
   const p = pfPending; if (!p || !pf) return;
+  pfProd = 'all';  // lệnh từ Đánh giá lệnh: dùng form Tổng hợp (tự nhận loại giao dịch theo mã)
   if (!pf.funds.length) {  // chưa có quỹ: mở form tạo quỹ, lưu xong sẽ điền lệnh
     pfFundForm(true);
     document.getElementById('pf-fccy').value = p.ccy || 'VND';
@@ -3262,13 +3280,13 @@ function pfTxFields() {
   const show = {sym: PF_ASSET_TX.includes(t) || t === 'dividend', qty: PF_ASSET_TX.includes(t), price: t === 'buy' || t === 'sell',
     amount: !PF_ASSET_TX.includes(t), fee: t === 'buy' || t === 'sell', neg: t === 'buy', mode: PF_ASSET_TX.includes(t)};
   form.querySelectorAll('[data-f]').forEach(el => el.hidden = !show[el.dataset.f]);
-  document.getElementById('pf-sym').placeholder = t === 'dividend' ? 'mã trả cổ tức (tuỳ chọn)' : 'FPT, BTC, SJC… hoặc mã khác';
+  document.getElementById('pf-sym').placeholder = t === 'dividend' ? 'mã trả cổ tức (tuỳ chọn)' : (pfProd === 'all' ? 'FPT, BTC, SJC… hoặc mã khác' : PF_PRODS[pfProd].ph);
   pfSymInfo();
 }
 function pfSymInfo() {
   const el = document.getElementById('pf-syminfo'), f = pfCur();
   const s = document.getElementById('pf-sym').value.trim().toUpperCase();
-  if (!s || !f) { el.textContent = ''; return; }
+  if (!s || !f) { el.textContent = ''; pfModeUI(); return; }
   const a = (typeof ASSETS !== 'undefined' ? ASSETS : []).find(x => x.s === s || x.k === s || x.k === 'VN:' + s);
   el.textContent = a ? `${a.n} · giá theo ${a.u}` : `Mã ngoài danh sách giá trực tiếp — nhập giá đầy đủ theo ${f.fund.ccy === 'USD' ? 'USD' : 'đồng'} / đơn vị (vd chứng chỉ quỹ 24.500).`;
   pfModeUI();
@@ -3282,6 +3300,7 @@ function pfAssetSel() {
   return s ? (typeof ASSETS !== 'undefined' ? ASSETS : []).find(x => x.s === s || x.k === s || x.k === 'VN:' + s) : null;
 }
 function pfModesFor(a, t) {
+  if (typeof pfProd !== 'undefined' && pfProd !== 'all') return [PF_PRODS[pfProd].mode];
   const ms = !a ? ['own'] : a.c === 'crypto' ? ['spot', 'fut'] : a.c === 'commodity' ? (a.k === 'SJC' ? ['own'] : ['fut', 'own']) : ['own'];
   return t === 'bonus' ? ms.filter(m => m !== 'fut') : ms;
 }
@@ -3335,6 +3354,15 @@ function pfModeUI() {
 async function pfAddTx() {
   const f = pfCur(); if (!f) return;
   const v = id => document.getElementById(id).value;
+  if (pfProd !== 'all' && v('pf-sym').trim() && ['buy', 'sell', 'bonus', 'dividend'].includes(v('pf-type'))) {
+    const a = pfAssetSel(), P = PF_PRODS[pfProd];
+    if (!P.fit(a)) {
+      const other = Object.entries(PF_PRODS).find(([k, x]) => k !== 'all' && k !== 'fut' && x.fit(a));
+      document.getElementById('pf-msg').innerHTML = `<span class="dn">${pfEsc(v('pf-sym').trim().toUpperCase())} không thuộc nhóm ${P.n}`
+        + (other ? ` — ghi ở tab <a class="link" href="#danh-muc" onclick="pfSetProd('${other[0]}'); return false;">${other[1].n}</a>` : '') + '.</span>';
+      return;
+    }
+  }
   const body = {type: v('pf-type'), day: v('pf-day'), symbol: v('pf-sym'), qty: v('pf-qty'), price: v('pf-price'),
     amount: v('pf-amount'), fee: v('pf-fee'), note: v('pf-note'), allow_negative: document.getElementById('pf-neg').checked,
     mode: pfMode, side: v('pf-side'), lev: v('pf-lev')};
@@ -3360,13 +3388,90 @@ async function pfSetPrice(sym, cur) {
   if (!r.ok) { alert(r.error); return; }
   await loadPF();
 }
-(function pfInit() {
-  const sel = document.getElementById('pf-type');
-  const types = {deposit: 'Nạp tiền', withdraw: 'Rút tiền', buy: 'Mua', sell: 'Bán', dividend: 'Cổ tức tiền',
-    bonus: 'Cổ tức CP / thưởng', fee: 'Phí · thuế', income: 'Thu nhập khác'};
-  sel.innerHTML = Object.entries(types).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
-  document.getElementById('pf-day').value = new Date().toLocaleDateString('en-CA', {timeZone: VN_TZ});
+// ===== Tab sản phẩm trong quỹ: mỗi tab có form tạo lệnh riêng, vị thế, lãi/lỗ và lịch sử lệnh riêng;
+// tiền mặt dùng chung của quỹ. Tổng hợp = toàn quỹ (nạp / rút, phí, thu nhập, mọi loại lệnh).
+const PF_TYPES = {deposit: 'Nạp tiền', withdraw: 'Rút tiền', buy: 'Mua', sell: 'Bán', dividend: 'Cổ tức tiền',
+  bonus: 'Cổ tức CP / thưởng', fee: 'Phí · thuế', income: 'Thu nhập khác'};
+const PF_PRODS = {
+  all: {n: 'Tổng hợp', types: Object.keys(PF_TYPES), fit: () => true},
+  vn: {n: 'Chứng khoán VN', mode: 'own', types: ['buy', 'sell', 'dividend', 'bonus'], ph: 'FPT, HPG, VCB…',
+       qph: 'bội số 100', hint: 'Cổ phiếu cơ sở (Mua luôn) · giá theo nghìn ₫ (58.2 = 58.200 ₫) · cổ tức tiền / cổ phiếu ghi tại đây.',
+       fit: a => !!a && a.c === 'vn'},
+  spot: {n: 'Coin Spot', mode: 'spot', types: ['buy', 'sell'], ph: 'BTC, ETH, SOL…', qph: 'vd 0.05',
+         hint: 'Mua bán giao ngay, sở hữu coin · giá theo USD.', fit: a => !!a && a.c === 'crypto'},
+  fut: {n: 'HĐTL', mode: 'fut', types: ['buy', 'sell'], ph: 'BTC, ETH, XAU, WTI…', qph: 'vd 0.1',
+        hint: 'Hợp đồng tương lai crypto / hàng hoá: Long hoặc Short, đòn bẩy · chỉ trừ ký quỹ khỏi tiền mặt quỹ.',
+        fit: a => !!a && (a.c === 'crypto' || (a.c === 'commodity' && a.k !== 'SJC'))},
+  gold: {n: 'Vàng · hàng hoá', mode: 'own', types: ['buy', 'sell'], ph: 'SJC, XAU, WTI…', qph: 'vd 1',
+         hint: 'Mua luôn (vàng miếng SJC: triệu ₫/lượng; vàng / dầu thế giới: USD).', fit: a => !!a && a.c === 'commodity'},
+  other: {n: 'Tài sản khác', mode: 'own', types: ['buy', 'sell', 'dividend'], ph: 'mã tự đặt: E1VFVN30, TPCP…', qph: 'vd 1000',
+          hint: 'Chứng chỉ quỹ, trái phiếu, tiết kiệm… không có giá trực tiếp — nhập giá đầy đủ, cập nhật giá tay bằng ✎.',
+          fit: a => !a},
+};
+let pfProd = 'all', pfFormProd = null;
+try { pfProd = localStorage.getItem('pfProd') || 'all'; } catch (e) {}
+if (!PF_PRODS[pfProd]) pfProd = 'all';
+function pfSetProd(p) {
+  if (!PF_PRODS[p]) return;
+  pfProd = p;
+  try { localStorage.setItem('pfProd', p); } catch (e) {}
+  document.getElementById('pf-sym').value = '';
+  document.getElementById('pf-msg').textContent = '';
+  if (pf) renderPF(); else pfProdForm();
+}
+// Form tạo lệnh theo sản phẩm: loại lệnh, danh sách mã, gợi ý, loại giao dịch cố định.
+function pfProdForm() {
+  const P = PF_PRODS[pfProd], sel = document.getElementById('pf-type'), cur = sel.value;
+  sel.innerHTML = P.types.map(k => `<option value="${k}">${PF_TYPES[k]}</option>`).join('');
+  sel.value = P.types.includes(cur) ? cur : (P.types.includes('buy') ? 'buy' : P.types[0]);
+  const sym = document.getElementById('pf-sym');
+  if (pfProd === 'all') {
+    sym.setAttribute('list', 'assetlist'); sym.placeholder = 'FPT, BTC, SJC… hoặc mã khác';
+  } else {
+    const list = (typeof ASSETS !== 'undefined' ? ASSETS : []).filter(a => P.fit(a));
+    document.getElementById('pfassets').innerHTML = list.map(a => `<option value="${pfEsc(a.s)}">${pfEsc(a.n)}</option>`).join('');
+    sym.setAttribute('list', 'pfassets'); sym.placeholder = P.ph;
+  }
+  document.getElementById('pf-qty').placeholder = P.qph || 'vd 1000';
+  document.getElementById('pfTxTitle').textContent = pfProd === 'all' ? 'Ghi giao dịch' : 'Tạo lệnh · ' + P.n;
+  const hint = document.getElementById('pfTxHint');
+  hint.hidden = pfProd === 'all'; hint.textContent = P.hint ? P.hint + ' Nạp / rút tiền ghi ở tab Tổng hợp.' : '';
+  if (pfFormProd !== pfProd) { pfFormProd = pfProd; pfModeKey = ''; pfMode = null; }  // chỉ đặt lại khi đổi tab (không phải mỗi lần tải lại số liệu)
   pfTxFields();
+}
+// Thanh tab sản phẩm + thẻ số liệu của sản phẩm đang chọn.
+function pfProdRender(f) {
+  const c = f.fund.ccy, ps = f.products || {};
+  document.getElementById('pfProd').innerHTML = Object.entries(PF_PRODS).map(([k, P]) => {
+    const s = ps[k], n = k === 'all' ? f.holdings.length : (s ? s.open : 0);
+    const sub = k === 'all' ? `${n} vị thế · ${pfMoney(f.nav, c)}`
+      : s && (s.open || Math.abs(s.total) > 1e-9) ? `${s.open} vị thế · <span class="${pfCls(s.total)}">${pfMoney(s.total, c, true)}</span>` : 'chưa có lệnh';
+    return `<button type="button" role="tab" aria-selected="${k === pfProd}" class="${k === pfProd ? 'on' : ''}" onclick="pfSetProd('${k}')">${P.n}<small>${sub}</small></button>`;
+  }).join('');
+  const bar = document.getElementById('pfProd'), on = bar.querySelector('.on');
+  if (on && (on.offsetLeft < bar.scrollLeft || on.offsetLeft + on.offsetWidth > bar.scrollLeft + bar.clientWidth))
+    bar.scrollLeft = Math.max(0, on.offsetLeft - 8);  // điện thoại: đưa tab đang chọn vào tầm nhìn
+  const all = pfProd === 'all';
+  ['pfAllocBox', 'pfEvalBox', 'pfDuo', 'pfChartBox'].forEach(id => { if (!all) document.getElementById(id).hidden = true; });
+  document.getElementById('pfProdBox').hidden = all;
+  pfProdForm();
+  if (all) return;
+  const s = ps[pfProd] || {}, P = PF_PRODS[pfProd], fut = pfProd === 'fut';
+  const share = f.nav > 0 ? (s.value / f.nav * 100).toFixed(1) + '% NAV' : '';
+  document.getElementById('pfProdKpi').innerHTML = `
+    <div><div class="k">${fut ? 'Giá trị vị thế' : 'Giá trị'} · ${P.n}</div><div class="v big">${pfMoney(s.value, c)}</div><div class="s">${s.open || 0} vị thế đang mở · ${share}</div></div>
+    <div><div class="k">${fut ? 'Ký quỹ đang dùng' : 'Vốn đang đầu tư'}</div><div class="v">${pfMoney(fut ? s.margin : s.cost, c)}</div>
+      <div class="s">${fut ? 'danh nghĩa ' + pfMoney(s.notional, c) + (s.margin > 0 ? ' · đòn bẩy x' + (s.notional / s.margin).toFixed(1) : '') : 'giá vốn gồm phí'}</div></div>
+    <div><div class="k">Chưa thực hiện</div><div class="v ${pfCls(s.unreal)}">${pfMoney(s.unreal, c, true)}</div><div class="s ${pfCls(s.unreal)}">${pfPct(s.pnl_pct)} trên vốn</div></div>
+    <div><div class="k">Đã thực hiện</div><div class="v ${pfCls(s.realized)}">${pfMoney(s.realized, c, true)}</div><div class="s">${pfProd === 'vn' || pfProd === 'other' ? 'cổ tức ' + pfMoney(s.div, c) : 'sau phí'}</div></div>
+    <div><div class="k">Tổng lãi / lỗ</div><div class="v ${pfCls(s.total)}">${pfMoney(s.total, c, true)}</div></div>
+    <div><div class="k">Hôm nay</div><div class="v ${pfCls(s.day)}">${pfMoney(s.day, c, true)}</div></div>
+    <div><div class="k">Tiền mặt quỹ</div><div class="v ${f.cash < 0 ? 'dn' : ''}">${pfMoney(f.cash, c)}</div><div class="s">dùng chung mọi sản phẩm</div></div>
+    <div><div class="k">Quỹ</div><div class="v">${pfEsc(f.fund.name)}</div><div class="s">NAV ${pfMoney(f.nav, c)}</div></div>`;
+}
+(function pfInit() {
+  document.getElementById('pf-day').value = new Date().toLocaleDateString('en-CA', {timeZone: VN_TZ});
+  pfProdForm();
 })();
 
 // ===== CK Mỹ: nhóm ngành S&P 500 (dữ liệu /api/us-market, Yahoo Finance trễ ~15 phút) =====
