@@ -86,7 +86,7 @@ def _num(v) -> Optional[float]:
     if isinstance(v, (int, float)):
         return float(v)
     s = str(v).strip().replace(" ", "")
-    if re.fullmatch(r"-?\d{1,3}(\.\d{3})+", s):      # 500.000.000 -> 500000000
+    if re.fullmatch(r"-?[1-9]\d{0,2}(\.\d{3})+", s):  # 500.000.000 -> 500000000 (0.125 vẫn là số thập phân)
         s = s.replace(".", "")
     s = s.replace(",", "")
     try:
@@ -195,6 +195,7 @@ def _replay(txs: List[dict]) -> dict:
     cash = invested = units = realized = dividends = fees = income = 0.0
     hold: Dict[str, dict] = {}
     flows: Dict[int, float] = {}   # tiền mặt vào (+) / ra (−) của từng giao dịch
+    closes: Dict[int, dict] = {}   # lãi/lỗ, giá vào của từng lần bán / đóng vị thế
     for t in txs:
         typ, amt = t["type"], t["amount"] or 0.0
         cash0 = cash
@@ -204,6 +205,7 @@ def _replay(txs: List[dict]) -> dict:
             if typ == "buy":   # mở / thêm vị thế: chỉ khoá ký quỹ
                 margin = gross / max(1.0, t.get("lev") or 1.0)
                 cash -= margin + fee
+                _opened(h, t)
                 h["qty"] += qty
                 h["cost"] += margin + fee
                 h["margin"] += margin
@@ -217,7 +219,8 @@ def _replay(txs: List[dict]) -> dict:
                 cost_part = h["cost"] * frac
                 h["realized"] += proceeds - cost_part
                 realized += proceeds - cost_part
-                for k in ("cost", "margin", "notional"):
+                closes[t.get("id")] = _closed(h, proceeds, cost_part)
+                for k in ("cost", "margin", "notional", "pxq"):
                     h[k] -= h[k] * frac
                 h["qty"] -= qty
                 cash += proceeds
@@ -249,6 +252,7 @@ def _replay(txs: List[dict]) -> dict:
             qty, fee = t["qty"] or 0.0, t["fee"] or 0.0
             if typ == "buy":
                 cash -= t["gross"] + fee
+                _opened(h, t)
                 h["qty"] += qty
                 h["cost"] += t["gross"] + fee
                 fees += fee
@@ -259,6 +263,8 @@ def _replay(txs: List[dict]) -> dict:
                 proceeds = t["gross"] - fee
                 h["realized"] += proceeds - part
                 realized += proceeds - part
+                closes[t.get("id")] = _closed(h, proceeds, part)
+                h["pxq"] -= h["pxq"] * min(1.0, qty / h["qty"]) if h["qty"] > 0 else 0.0
                 h["cost"] -= part
                 h["qty"] -= qty
                 cash += proceeds
@@ -267,14 +273,27 @@ def _replay(txs: List[dict]) -> dict:
         if t.get("id") is not None:
             flows[t["id"]] = cash - cash0
     return {"cash": cash, "invested": invested, "units": units, "realized": realized, "dividends": dividends,
-            "fees": fees, "income": income, "hold": hold, "flows": flows}
+            "fees": fees, "income": income, "hold": hold, "flows": flows, "closes": closes}
+
+
+def _opened(h: dict, t: dict) -> None:
+    """Mua / mở thêm: cộng dồn giá vào (theo đơn vị giá của tài sản) và ngày mở vị thế."""
+    if h["qty"] <= 1e-12:
+        h["since"], h["pxq"] = t["day"], 0.0
+    h["pxq"] += (t["qty"] or 0.0) * (t["price"] or 0.0)
+
+
+def _closed(h: dict, proceeds: float, cost: float) -> dict:
+    return {"pnl": proceeds - cost, "pnl_pct": (proceeds / cost - 1) * 100 if cost > 0 else None,
+            "entry": h["pxq"] / h["qty"] if h["qty"] > 0 else None, "since": h["since"]}
 
 
 def _new_hold(t: dict) -> dict:
     return {"key": t["key"], "symbol": t["symbol"], "name": t["name"], "cls": t["cls"], "unit": t["unit"],
             "accy": t["accy"], "mult": t["mult"] or 1.0, "qty": 0.0, "cost": 0.0, "realized": 0.0, "div": 0.0,
             "last_price": None, "mode": t.get("mode") or (modes_for(t["cls"], t["key"])[0] if t["cls"] else "own"),
-            "side": t.get("side") or "long", "margin": 0.0, "notional": 0.0}
+            "side": t.get("side") or "long", "margin": 0.0, "notional": 0.0,
+            "pxq": 0.0, "since": None}
 
 
 def _value(f: dict, st: dict, q: dict, manual: Dict[str, float]) -> dict:
@@ -301,10 +320,14 @@ def _value(f: dict, st: dict, q: dict, manual: Dict[str, float]) -> dict:
             value = h["margin"] + sign * (notional - h["notional"])
             dchg *= sign
             avg_basis = h["notional"]
+        if h["since"] == _today():   # mở trong hôm nay: lãi/lỗ hôm nay tính từ giá vào, không phải từ tham chiếu
+            dchg = value - h["cost"]
         mv += value
         day_pnl += dchg
         unreal += value - h["cost"]
-        rows.append({"key": h["key"], "symbol": h["symbol"], "name": h["name"], "cls": h["cls"],
+        rows.append({"hk": _hkey(h["key"], h["mode"], h["side"]), "since": h["since"],
+                     "liq_px": (avg_basis - sign * h["margin"]) / h["qty"] / h["mult"] / fx if fut else None,
+                     "key": h["key"], "symbol": h["symbol"], "name": h["name"], "cls": h["cls"],
                      "prod": product_of(h["cls"], h["mode"]),
                      "cls_vi": CLS_VI.get(h["cls"], h["cls"]), "unit": h["unit"], "qty": h["qty"],
                      "mode": h["mode"], "mode_vi": mode_label({**h, "lev": round(h["notional"] / h["margin"], 1)
@@ -329,6 +352,15 @@ def _value(f: dict, st: dict, q: dict, manual: Dict[str, float]) -> dict:
     # Tổng hợp theo nhóm sản phẩm: giá trị, vốn, lãi/lỗ chưa / đã thực hiện, cổ tức, hôm nay.
     products = {p: {"value": 0.0, "cost": 0.0, "unreal": 0.0, "realized": 0.0, "div": 0.0, "day": 0.0,
                     "open": 0, "margin": 0.0, "notional": 0.0} for p in PRODUCTS}
+    slices: Dict[str, dict] = {}   # "nhóm|hình thức" -> số liệu (giao diện chọn sản phẩm → hình thức)
+    for h in st["hold"].values():
+        s = slices.setdefault(f"{h['cls']}|{h['mode']}", {"value": 0.0, "cost": 0.0, "unreal": 0.0, "realized": 0.0,
+                              "div": 0.0, "day": 0.0, "open": 0, "margin": 0.0, "notional": 0.0})
+        s["realized"] += h["realized"]; s["div"] += h["div"]
+    for r in rows:
+        s = slices[f"{r['cls']}|{r['mode']}"]
+        s["value"] += r["value"]; s["cost"] += r["cost"]; s["unreal"] += r["pnl"]; s["day"] += r["day"]
+        s["open"] += 1; s["margin"] += r["margin"] or 0.0; s["notional"] += r["notional"] or 0.0
     for r in rows:
         p = products[r["prod"]]
         p["value"] += r["value"]; p["cost"] += r["cost"]; p["unreal"] += r["pnl"]; p["day"] += r["day"]
@@ -352,7 +384,7 @@ def _value(f: dict, st: dict, q: dict, manual: Dict[str, float]) -> dict:
             "unreal": unreal, "realized": st["realized"], "dividends": st["dividends"], "fees": st["fees"],
             "income": st["income"], "day": day_pnl,
             "day_pct": day_pnl / (nav - day_pnl) * 100 if nav - day_pnl > 0 else None, "holdings": rows,
-            "contrib": contrib, "products": products}
+            "contrib": contrib, "products": products, "slices": slices}
 
 
 def state(fid: int, q: Optional[dict] = None) -> Optional[dict]:
@@ -366,7 +398,59 @@ def state(fid: int, q: Optional[dict] = None) -> Optional[dict]:
 # ---------------------------------------------------------------------------
 # Ghi giao dịch
 # ---------------------------------------------------------------------------
-def add_tx(fid: int, data: dict) -> dict:
+def _fee_rate(cls: Optional[str], mode: str, typ: str) -> float:
+    """Phí ước tính (%) mỗi chiều theo Cài đặt; bán cổ phiếu cộng thuế TNCN. Vàng / tài sản khác: 0."""
+    s = risk.get_settings()
+    if cls == "vn":
+        return s["fee_vn"] + (risk.VN_SELL_TAX_PCT if typ == "sell" else 0.0)
+    if mode == "fut":
+        return s["fee_fut"]
+    return s["fee_crypto"] if cls == "crypto" else 0.0
+
+
+def _floor_qty(qty: float, cls: Optional[str]) -> float:
+    if cls == "vn":
+        return math.floor(qty / 100 + 1e-9) * 100.0
+    d = {"crypto": 6, "commodity": 3}.get(cls or "", 2)
+    return math.floor(qty * 10 ** d + 1e-6) / 10 ** d
+
+
+def close_position(fid: int, data: dict) -> dict:
+    """Đóng (tắt) một phần hoặc toàn bộ vị thế đang mở: ghi giao dịch Bán / Đóng HĐTL.
+
+    data: hk (khoá vị thế), qty hoặc all, price (trống = giá hiện tại), fee (trống = tự tính), day, note, dry.
+    Chỉ ghi sổ trong FinWatch, không gửi lệnh lên sàn.
+    """
+    if not fund(fid):
+        return {"ok": False, "error": "Không tìm thấy quỹ."}
+    pos = _replay(transactions(fid))["hold"].get(str(data.get("hk") or ""))
+    if not pos or pos["qty"] <= 1e-12:
+        return {"ok": False, "error": "Vị thế này không còn mở."}
+    price = data.get("price")
+    if _num(price) is None:
+        price = _live_price(pos["key"], live.quotes())[0] if not pos["key"].startswith("X:") \
+            else manual_prices().get(pos["symbol"])
+        price = price or pos["last_price"]
+    return add_tx(fid, {**data, "type": "sell", "symbol": pos["symbol"], "mode": pos["mode"], "side": pos["side"],
+                        "qty": pos["qty"] if data.get("all") else data.get("qty"), "price": price,
+                        "auto_fee": True}, pos)
+
+
+def close_many(fid: int, data: dict) -> dict:
+    """Đóng toàn bộ các vị thế trong danh sách hks theo giá hiện tại (dry = chỉ tính trước)."""
+    dry, res = bool(data.get("dry")), []
+    for hk in dict.fromkeys(str(x) for x in (data.get("hks") or [])):
+        res.append({**close_position(fid, {"hk": hk, "all": True, "dry": dry, "note": "Đóng tất cả"}), "hk": hk})
+    done = [r for r in res if r["ok"]]
+    return {"ok": bool(done), "n": len(done), "pnl": sum(r["pnl"] for r in done), "fee": sum(r["fee"] for r in done),
+            "cash_in": sum(-r["need"] for r in done),
+            "errors": [r["error"] for r in res if not r["ok"]],
+            "error": None if done else (res[0]["error"] if res else "Không có vị thế nào để đóng.")}
+
+
+def add_tx(fid: int, data: dict, pos_meta: Optional[dict] = None) -> dict:
+    """Ghi giao dịch. dry = chỉ kiểm tra và tính trước; auto_fee = phí trống thì tính theo Cài đặt;
+    cash_pct = tự tính khối lượng theo % tiền mặt của quỹ; pos_meta = tài sản của vị thế đang đóng."""
     f = fund(fid)
     if not f:
         return {"ok": False, "error": "Không tìm thấy quỹ."}
@@ -394,7 +478,7 @@ def add_tx(fid: int, data: dict) -> dict:
     if typ in _ASSET_TX or (typ == "dividend" and sym):
         if not sym:
             return {"ok": False, "error": "Nhập mã tài sản."}
-        m = _asset_meta(sym, f["ccy"], q)
+        m = pos_meta or _asset_meta(sym, f["ccy"], q)
         # Mã đã có trong quỹ thì dùng lại thông tin cũ (giữ đúng đơn vị đã nhập trước đó).
         prev = next((h for h in st["hold"].values() if h["key"] == m["key"]), None)
         m = {**m, **{k: prev[k] for k in ("name", "cls", "unit", "accy", "mult")}} if prev else m
@@ -418,7 +502,18 @@ def add_tx(fid: int, data: dict) -> dict:
                 if not lev or lev < 1 or lev > _MAX_LEV:
                     return {"ok": False, "error": f"Đòn bẩy HĐTL từ 1 đến {_MAX_LEV:g}."}
                 row["lev"] = lev
+        rate = _fee_rate(row["cls"], mode, typ) / 100 if data.get("auto_fee") and _num(data.get("fee")) is None else 0.0
         qty = _num(data.get("qty"))
+        pct = _num(data.get("cash_pct"))
+        if pct and typ == "buy":
+            px = _num(data.get("price")) or (_live_price(row["key"], q)[0] if not row["key"].startswith("X:") else None)
+            if not px or px <= 0:
+                return {"ok": False, "error": "Nhập giá trước khi chọn % tiền mặt."}
+            unit = px * row["mult"] * _fx(row["accy"], f["ccy"], q)
+            qty = _floor_qty(max(0.0, st["cash"]) * min(pct, 100) / 100
+                             / (unit * ((1 / row["lev"] if mode == "fut" else 1) + rate)), row["cls"])
+            if qty <= 0:
+                return {"ok": False, "error": "Tiền mặt của quỹ không đủ cho khối lượng tối thiểu."}
         if not qty or qty <= 0:
             return {"ok": False, "error": "Khối lượng phải lớn hơn 0."}
         row["qty"] = qty
@@ -432,6 +527,7 @@ def add_tx(fid: int, data: dict) -> dict:
                 return {"ok": False, "error": "Nhập giá giao dịch."}
             row["price"] = price
             row["gross"] = qty * price * row["mult"] * _fx(row["accy"], f["ccy"], q)
+            row["fee"] += row["gross"] * rate
         fut = row["mode"] == "fut"
         if typ == "sell":
             have = st["hold"].get(_hkey(row["key"], row["mode"], row["side"]), {}).get("qty", 0.0)
@@ -458,13 +554,22 @@ def add_tx(fid: int, data: dict) -> dict:
             if unit_px <= 0:
                 unit_px = _START_UNIT[f["ccy"]]
             row["units"] = amt / unit_px
+    after = _replay(txs + [{**row, "id": -1}])
+    info = {"qty": row["qty"], "price": row["price"], "gross": row["gross"], "fee": row["fee"],
+            "need": st["cash"] - after["cash"], "cash_after": after["cash"], "symbol": row["symbol"],
+            "unit": row["unit"], **{k: (after["closes"].get(-1) or {}).get(k) for k in ("pnl", "pnl_pct", "entry")}}
+    if row["mode"] == "fut" and typ == "buy":
+        sign = -1 if row["side"] == "short" else 1
+        info.update(margin=row["gross"] / row["lev"], liq_px=row["price"] * (1 - sign / row["lev"]))
+    if data.get("dry"):
+        return {"ok": True, "dry": True, **info}
     cols = list(row)
     tid = storage.db_exec(f"INSERT INTO pf_tx ({','.join(cols)}) VALUES ({','.join('?' * len(cols))})",
                           tuple(row[c] for c in cols))
     if row["key"] and row["key"].startswith("X:") and row["price"]:
         set_price(row["symbol"], row["price"])   # giá tự nhập mới nhất của tài sản ngoài danh sách
     snapshot_nav(fid)
-    return {"ok": True, "id": tid}
+    return {"ok": True, "id": tid, **info}
 
 
 def delete_tx(tid: int) -> dict:
@@ -596,15 +701,17 @@ def overview() -> dict:
             b1 = (q.get(f["bench"]) or {}).get("price")
             bench_ret = (b1 / b0 - 1) * 100 if b0 and b1 else None
         txs = transactions(f["id"])
-        flows = _replay(txs)["flows"]
+        rp = _replay(txs)
+        flows, closes = rp["flows"], rp["closes"]
         out.append({**s, "eval": evaluate(s, hist, bench_ret), "alloc": _alloc(s["holdings"], s["cash"], s["nav"]), "to_vnd": to_vnd,
                     "bench_name": BENCH_NAMES.get(f.get("bench") or "", f.get("bench")), "bench_ret": bench_ret,
                     "since": hist[0]["day"] if hist else None,
                     "history": [{"d": h["day"], "nav": h["nav"], "inv": h["invested"],
                                  "u": h["nav"] / h["units"] if h["units"] else None, "b": h["bench"]} for h in hist],
-                    "tx": [{**t, "type_vi": TX_TYPES.get(t["type"], t["type"]), "mode_vi": mode_label(t),
+                    "tx": [{**t, **(closes.get(t["id"]) or {}), "type_vi": TX_TYPES.get(t["type"], t["type"]), "mode_vi": mode_label(t),
                             "prod": product_of(t["cls"], t.get("mode") or (modes_for(t["cls"], t["key"])[0]
                                                                            if t["cls"] else None)),
+                            "m": (t.get("mode") or modes_for(t["cls"], t["key"])[0]) if t["cls"] else None,
                             "cash": flows.get(t["id"])} for t in txs[::-1][:200]]})
     tot["pnl_pct"] = (tot["nav"] / tot["invested"] - 1) * 100 if tot["invested"] > 0 else None
     tot["day_pct"] = tot["day"] / (tot["nav"] - tot["day"]) * 100 if tot["nav"] - tot["day"] > 0 else None

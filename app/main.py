@@ -318,6 +318,12 @@ async def portfolio_tx_add(fid: int, request: Request):
     return portfolio.add_tx(fid, await _body(request))
 
 
+@app.post("/portfolio/funds/{fid}/close")
+async def portfolio_close(fid: int, request: Request):
+    data = await _body(request)
+    return portfolio.close_many(fid, data) if data.get("hks") else portfolio.close_position(fid, data)
+
+
 @app.post("/portfolio/tx/{tid}/delete")
 def portfolio_tx_delete(tid: int):
     return portfolio.delete_tx(tid)

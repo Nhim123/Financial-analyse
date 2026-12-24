@@ -113,10 +113,11 @@ Sau khi chạy (cách nào cũng được), mở trình duyệt: **http://localh
     (cổ phiếu VN, vàng, dầu, crypto…), tài sản ngoài danh sách (chứng chỉ quỹ, trái phiếu, tiết kiệm…) cập nhật
     giá tay. NAV / chứng chỉ quỹ (nạp/rút không làm méo hiệu suất) và biểu đồ so với VN-Index / BTC… — NAV
     lưu tự động mỗi ngày. Xoá giao dịch nhập sai là số liệu tự tính lại. 
-    **Tab sản phẩm** trong mỗi quỹ: Tổng hợp · Chứng khoán VN · Coin Spot · HĐTL · Vàng · hàng hoá · Tài sản
-    khác — mỗi tab có form tạo lệnh riêng (loại lệnh, danh sách mã, loại giao dịch cố định), thẻ số liệu (giá
-    trị, vốn / ký quỹ, lãi/lỗ chưa / đã thực hiện, hôm nay), vị thế và lịch sử lệnh của riêng sản phẩm đó;
-    tiền mặt dùng chung của quỹ, nạp / rút ghi ở Tổng hợp.
+    **Đặt lệnh kiểu sàn** trong mỗi quỹ: ① chọn sản phẩm (Chứng khoán VN · Coin · Vàng, hàng hoá · Tài sản
+    khác · Tiền mặt) → ② chọn hình thức (Spot / HĐTL / Mua luôn) → ③ phiếu lệnh Mua/Bán hoặc Long/Short, xem
+    trước phí, ký quỹ, giá thanh lý, tiền còn lại. **Đóng lệnh** ngay ở bảng vị thế: 25/50/75/100 %, giá thị
+    trường hoặc tự nhập; màn đóng chỉ liệt kê vị thế đang mở, chọn một, nhiều hoặc tất cả; tab Lệnh đã đóng có giá vào, giá đóng, lãi/lỗ từng lệnh và tỷ lệ
+    lãi. Phí trống thì tự tính theo Cài đặt. Chỉ ghi sổ, không gửi lệnh lên sàn.
     **Loại giao dịch** theo nhóm sản phẩm: crypto = Spot / HĐTL, hàng hoá = HĐTL / Mua luôn (vàng SJC chỉ
     Mua luôn), cổ phiếu VN & tài sản khác = Mua luôn. HĐTL ghi chiều Long / Short và đòn bẩy: mở vị thế chỉ
     trừ ký quỹ (danh nghĩa / đòn bẩy) + phí, giá trị vị thế = ký quỹ ± lãi/lỗ theo chiều, đóng vị thế trả lại
