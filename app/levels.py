@@ -18,12 +18,14 @@ Phương pháp:
     giá đã vượt chốt lời -> gợi ý mục tiêu kế tiếp (kháng cự tiếp theo / 3R).
 Lệnh BÁN (short) đối xứng. Làm tròn theo bước giá về phía an toàn (cắt lỗ xa hơn, chốt lời gần hơn).
 """
+import json
 import math
 import threading
 import time
 from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional
 
+from . import storage
 from .collectors.http import get_client
 from .config import CRYPTO, EXTRA_CRYPTO
 
@@ -82,6 +84,52 @@ def bars(key: str) -> List[dict]:
     with _lock:
         _cache[key] = (time.time(), data)
     return data
+
+
+def history(key: str, start: int, end: int) -> List[dict]:
+    """Giá đóng cửa [{t, c}] từ trước `start` (đủ để tính % ngày) tới `end`; t = lúc nến đóng. Khung nến tự chọn
+    theo độ dài: 15 phút (≤ 2 ngày), 1 giờ (≤ 20 ngày), 1 ngày. SJC: nến ngày tự ghi. Lỗi mạng -> []."""
+    span = end - start
+    size = 900 if span <= 2 * 86400 else (3600 if span <= 20 * 86400 else 86400)
+    ck = f"hist:{key}:{start}:{size}"
+    with _lock:
+        hit = _cache.get(ck)
+    if hit and time.time() - hit[0] < 300:
+        return hit[1]
+    frm, out = start - (2 if key in _BINANCE else 6) * 86400, []
+    try:
+        if key == "SJC":
+            for b in json.loads(storage.kv_get("ohlc:SJC") or "[]"):
+                d = datetime.fromisoformat(b["d"]).replace(hour=17, tzinfo=VN_TZ)
+                out.append({"t": int(d.timestamp()), "c": b["c"]})
+            return out
+        with get_client() as c:
+            if key.startswith("VN:"):
+                r = c.get(f"{_SSI_CHART}?resolution={ {900: '15', 3600: '60'}.get(size, '1D') }&symbol={key[3:]}"
+                          f"&from={frm}&to={end}", headers=_SSI_HEADERS)
+                r.raise_for_status()
+                d = r.json().get("data") or {}
+                add = size if size < 86400 else 28800   # nến ngày mở 07:00 giờ VN -> chốt phiên 15:00
+                out = [{"t": t + add, "c": x} for t, x in zip(d.get("t") or [], d.get("c") or [])]
+            elif key in _BINANCE:
+                r = c.get(f"https://api.binance.com/api/v3/klines?symbol={_BINANCE[key]}&limit=1000"
+                          f"&interval={ {900: '15m', 3600: '1h'}.get(size, '1d') }&startTime={frm * 1000}")
+                r.raise_for_status()
+                out = [{"t": k[6] // 1000, "c": float(k[4])} for k in r.json()]
+            elif key in _YAHOO:
+                r = c.get(f"https://query1.finance.yahoo.com/v8/finance/chart/{_YAHOO[key]}?period1={frm}&period2={end}"
+                          f"&interval={ {900: '15m', 3600: '60m'}.get(size, '1d') }")
+                r.raise_for_status()
+                res = r.json()["chart"]["result"][0]
+                out = [{"t": t + size, "c": x} for t, x in
+                       zip(res["timestamp"], res["indicators"]["quote"][0]["close"]) if x is not None]
+    except Exception:  # noqa: BLE001
+        return hit[1] if hit else []
+    with _lock:
+        for k in [k for k, v in _cache.items() if k.startswith("hist:") and time.time() - v[0] > 3600]:
+            del _cache[k]
+        _cache[ck] = (time.time(), out)
+    return out
 
 
 def atr(b: List[dict], n: int = 14) -> Optional[float]:

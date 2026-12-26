@@ -535,6 +535,39 @@
   @media (max-width:820px) { .pfcards { grid-template-columns:repeat(2,minmax(0,1fr)); } .pfcard { padding:10px 11px; }
     .pftab .pfclose { width:100%; padding:11px; font-size:13px; } .pfchips button { padding:9px 10px; } }
   .modal .pfcm { width:min(440px,100%); }
+  /* Rủi ro vị thế đang mở */
+  .modal .pfrm { width:min(780px,100%); }
+  .pfrm [hidden] { display:none !important; }
+  .pfrm .mstats .v.up { color:var(--up); } .pfrm .mstats .v.dn { color:var(--dn); }
+  .pfrm .mclose { margin-left:auto; }
+  .pfeye { display:inline-flex; align-items:center; justify-content:center; width:32px; height:30px; padding:0; border:1px solid var(--card-bd); border-radius:8px; background:#fff; color:var(--tab); cursor:pointer; vertical-align:middle; }
+  .pfeye:hover, .pfeye:focus-visible { border-color:var(--accent); color:var(--accent); }
+  .pfeye svg { width:17px; height:17px; }
+  .pfbtns { display:inline-flex; align-items:center; gap:6px; }
+  .pfrh { margin-top:16px; position:relative; }
+  .pfrhh { display:flex; align-items:baseline; justify-content:space-between; gap:4px 12px; flex-wrap:wrap; }
+  .pfrhh .faint b { color:var(--ink); }
+  .pfrhc { position:relative; margin-top:6px; }
+  .pfrhc svg { display:block; width:100%; height:170px; touch-action:pan-y; }
+  .pfrhc text { font:500 10px 'IBM Plex Mono'; fill:var(--mut); }
+  .pfrhc text.z { font-family:'IBM Plex Sans'; paint-order:stroke; stroke:#fff; stroke-width:3px; stroke-opacity:.7; }
+  .pfrhc text.v { font-weight:700; font-size:11.5px; fill:var(--ink); }
+  .pfrtip { position:absolute; top:4px; pointer-events:none; background:#fff; border:1px solid var(--card-bd); border-radius:9px; padding:7px 9px; font:400 11.5px/1.45 'IBM Plex Sans'; color:var(--mut); box-shadow:0 4px 14px rgba(0,0,0,.09); white-space:nowrap; }
+  .pfrtip b { color:var(--ink); font-family:'IBM Plex Mono'; }
+  .pfrst { margin-top:10px; font:400 12.5px/1.5 'IBM Plex Sans'; color:var(--mut); }
+  .pfrlv { border:1px solid var(--line2); border-radius:12px; padding:12px; margin-top:14px; display:flex; flex-direction:column; gap:9px; }
+  .pfrlv .pfrgo { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .pfrtb { width:100%; border-collapse:collapse; margin-top:6px; font:500 12px/1.35 'IBM Plex Mono'; }
+  .pfrtb th { font:600 10px/1.2 'IBM Plex Sans'; letter-spacing:.04em; text-transform:uppercase; color:var(--faint); padding:6px 6px; border-bottom:1px solid var(--line); }
+  .pfrtb td { padding:7px 6px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
+  .pfrtb th { text-align:right; } .pfrtb td:first-child, .pfrtb th:first-child { text-align:left; font-family:'IBM Plex Sans'; }
+  .pfrtb td.up { color:var(--up); } .pfrtb td.dn { color:var(--dn); }
+  .pfrtb tr.now td { background:var(--accent-a06); font-weight:700; }
+  .pfrtb tr.stop td:first-child, .pfrtb tr.liq td:first-child { color:var(--dn); font-weight:600; }
+  .pfrtb tr.target td:first-child { color:var(--up); font-weight:600; }
+  .pfrtb tr.be td:first-child { font-weight:600; }
+  @media (max-width:560px) { .pfrtb { font-size:11px; } .pfrtb td, .pfrtb th { padding:7px 3px; } .pfrtb .opt { display:none; } }
+  @media (max-width:820px) { .pftab .pfbtns { display:flex; } .pftab .pfeye { flex:0 0 46px; height:40px; } .pftab .pfx + .pfeye, .pftab .pfeye + .pfx { flex:0 0 auto; } .pftab .pfbtns { justify-content:flex-end; } }
   .pfposs { display:flex; flex-direction:column; gap:6px; max-height:236px; overflow-y:auto; flex:0 0 auto; }
   .oform .pfpos { display:flex; flex-direction:row; align-items:center; gap:10px; padding:9px 11px; border:1px solid var(--card-bd); border-radius:10px; cursor:pointer;
                   font:400 13px/1.3 'IBM Plex Sans'; color:var(--ink); }
@@ -551,7 +584,33 @@
   .pfkpi .big { font-size:20px; }
   .oform select, .oform textarea { font:500 13px 'IBM Plex Sans'; color:var(--ink); border:1px solid #dfe4dc; border-radius:9px;
     padding:9px 10px; background:#fff; width:100%; box-sizing:border-box; }
-  .pfchart svg { width:100%; height:190px; display:block; }
+  .pfvctl { display:flex; flex-wrap:wrap; gap:6px 10px; }
+  .pfvseg { display:inline-flex; gap:2px; padding:3px; background:var(--bg3); border-radius:9px; }
+  .pfvseg:empty { display:none; }
+  .pfvseg button { border:0; background:transparent; border-radius:7px; padding:6px 10px; cursor:pointer; font:600 11.5px/1.1 'IBM Plex Sans'; color:var(--tab); white-space:nowrap; }
+  .pfvseg button.on { background:#fff; color:var(--ink); box-shadow:0 1px 3px rgba(0,0,0,.12); }
+  .pfvc { position:relative; margin-top:8px; min-width:0; }
+  .pfvc svg { display:block; width:100%; touch-action:pan-y; }
+  .pfvc text { font:500 10px 'IBM Plex Mono'; fill:var(--mut); }
+  .pfvc text.n { font:500 11px 'IBM Plex Sans'; }
+  .pfvc text.v { font-weight:700; font-size:11.5px; fill:var(--ink); }
+  .pfrtip b.up { color:var(--up); } .pfrtip b.dn { color:var(--dn); }
+  .pfvgrid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:24px 32px; margin-top:20px; padding-top:18px; border-top:1px solid var(--line); }
+  .pfvgrid > div { min-width:0; }
+  .pfvb { display:flex; flex-direction:column; gap:9px; margin-top:12px; }
+  .pfvr { display:grid; grid-template-columns:104px minmax(40px,1fr) var(--vw, 62px); gap:10px; align-items:center; font:500 12px/1.3 'IBM Plex Sans'; color:var(--tab); }
+  .pfvr span { overflow-wrap:anywhere; }
+  .pfvr b { text-align:right; font:600 12px/1.2 'IBM Plex Mono'; color:var(--ink); white-space:nowrap; }
+  .pfvr b.up { color:var(--up); } .pfvr b.dn { color:var(--dn); }
+  .pfvr .tr { position:relative; height:14px; }
+  .pfvr .z { position:absolute; top:-3px; bottom:-3px; width:1px; background:#b9c2bb; }
+  .pfvr i { position:absolute; top:0; height:14px; border-radius:3px; }
+  .pfvr i.up { background:var(--up); } .pfvr i.dn { background:var(--dn); }
+  .pfvr.tot { border-top:1px solid var(--line); padding-top:9px; font-weight:700; color:var(--ink); }
+  .pfvg { display:flex; flex-direction:column; gap:4px; font:500 12px/1.3 'IBM Plex Sans'; color:var(--ink); }
+  .pfvg .tr, .pfvg .tr i { height:9px; }
+  .pfvg + .pfvg { margin-top:4px; }
+  @media (max-width:760px) { .pfvgrid { grid-template-columns:minmax(0,1fr); } .pfvseg button { padding:9px 10px; } }
   .pfbar { display:flex; height:12px; border-radius:7px; overflow:hidden; margin-top:12px; background:var(--bg3); }
   .pfbar i { display:block; height:100%; }
   .pfleg { display:flex; flex-wrap:wrap; gap:6px 14px; margin-top:8px; }
@@ -1606,6 +1665,19 @@ data-news='{{ {"title": n.title, "orig": n.orig or "", "summary": n.summary, "ti
       </div>
       <div class="pfcol">
         <section class="card" id="pfKpiBox" hidden><div class="pfkpi" id="pfKpi"></div></section>
+        <section class="card box" id="pfVizBox" hidden>
+          <div class="cardhead"><span class="ct sm">Biểu đồ chỉ số của quỹ</span>
+            <span class="pfvctl"><span class="pfvseg" id="pfvMode" role="group" aria-label="Chọn biểu đồ"></span><span class="pfvseg" id="pfvRange" role="group" aria-label="Chọn khoảng thời gian"></span></span></div>
+          <div class="faint" id="pfvNote" style="margin-top:6px"></div>
+          <div class="pfvc" id="pfvLine"></div>
+          <div class="pfvgrid">
+            <div><div class="cardhead"><span class="ct sm">Lãi / lỗ từng kỳ</span><span class="faint" id="pfvDailyNote"></span></div><div class="pfvc" id="pfvDaily"></div>
+              <div class="faint">Đã loại tiền nạp / rút.</div></div>
+            <div><div class="cardhead"><span class="ct sm">Lãi / lỗ đến từ đâu</span><span class="faint">cộng dồn thành tổng</span></div><div class="pfvb" id="pfvParts"></div></div>
+            <div><div class="cardhead"><span class="ct sm">Quỹ so với chỉ số</span><span class="faint" id="pfvBenchNote"></span></div><div class="pfvb" id="pfvBench"></div></div>
+            <div><div class="cardhead"><span class="ct sm">Tỷ trọng theo mã</span><span class="faint">% NAV</span></div><div class="pfvb" id="pfvWeights"></div></div>
+          </div>
+        </section>
         <section class="card" id="pfProdBox" hidden><div class="pfkpi" id="pfProdKpi"></div></section>
         <section class="card box" id="pfHoldBox" hidden>
           <div class="pfvhead"><div class="pfviews" id="pfViews" role="tablist"></div>
@@ -1632,10 +1704,6 @@ data-news='{{ {"title": n.title, "orig": n.orig or "", "summary": n.summary, "ti
             <div class="pfdd" id="pfDD"></div>
           </section>
         </div>
-        <section class="card box" id="pfChartBox" hidden>
-          <div class="cardhead"><span class="ct sm">Hiệu suất NAV / chứng chỉ quỹ</span><span class="faint" id="pfChartNote"></span></div>
-          <div class="pfchart" id="pfChart"></div>
-        </section>
         <section class="card pfempty" id="pfEmpty" hidden>
           <div class="ct md">Chưa có quỹ nào</div>
           <div class="faint" style="margin:8px 0 14px">Tạo quỹ cho từng nơi giữ tài sản (vd CK Việt Nam · SSI, Crypto · Binance), ghi Nạp tiền rồi Mua / Bán.</div>
@@ -1666,6 +1734,29 @@ data-news='{{ {"title": n.title, "orig": n.orig or "", "summary": n.summary, "ti
         <button type="submit" class="btn pfgo dn" id="pfc-go">Xác nhận đóng</button>
         <div class="faint">Chỉ ghi sổ trong FinWatch. Vị thế thật trên sàn phải đóng ở sàn.</div>
       </form>
+    </div>
+  </div>
+
+  <div class="modal" id="pfRiskModal" hidden onclick="if (event.target === this) pfRiskHide()">
+    <div class="mpanel pfrm" role="dialog" aria-modal="true" aria-labelledby="pfr-title">
+      <div class="mphead"><b id="pfr-title">Rủi ro vị thế</b><span class="faint" id="pfr-ts"></span>
+        <button type="button" class="btn sm" id="pfr-re" onclick="pfRiskLoad()">Đánh giá lại</button>
+        <button type="button" class="mclose" onclick="pfRiskHide()" aria-label="Đóng cửa sổ">✕</button></div>
+      <div class="mpbody">
+        <div id="pfr-top" aria-live="polite"></div>
+        <div class="pfrh" id="pfr-hist" hidden></div>
+        <form class="pfrlv oform" id="pfr-form" autocomplete="off" onsubmit="pfRiskLoad(true); return false;">
+          <div class="ogrid">
+            <label>Cắt lỗ <input id="pfr-stop" inputmode="decimal" placeholder="chưa đặt" oninput="pfRiskType()"></label>
+            <label>Chốt lời <input id="pfr-target" inputmode="decimal" placeholder="chưa đặt" oninput="pfRiskType()"></label>
+          </div>
+          <div id="pfr-refs"></div>
+          <div class="pfrgo"><button type="submit" class="btn pri" id="pfr-save">Lưu cắt lỗ / chốt lời</button><span class="faint" id="pfr-msg" aria-live="polite"></span></div>
+          <div class="faint">Chỉ để theo dõi trong FinWatch: không đặt lệnh trên sàn và không tự đóng vị thế.</div>
+        </form>
+        <div id="pfr-body"></div>
+        <button type="button" class="btn pfclose" id="pfr-close" style="margin-top:16px;width:100%;padding:11px" onclick="pfRiskToClose()">Đóng lệnh này…</button>
+      </div>
     </div>
   </div>
 
@@ -2745,7 +2836,7 @@ $('o-entry').addEventListener('input', () => { entryTouched = !!$('o-entry').val
 // "1,000" / "1.000" -> 1000 (phân tách hàng nghìn); "0,5" -> 0.5 (dấu thập phân kiểu Việt).
 function qtyValue(s) {
   s = (s || '').trim().replace(/\s/g, '');
-  return /^\d{1,3}([.,]\d{3})+$/.test(s) ? s.replace(/[.,]/g, '') : s.replace(',', '.');
+  return /^[1-9]\d{0,2}([.,]\d{3})+$/.test(s) ? s.replace(/[.,]/g, '') : s.replace(',', '.');
 }
 
 // ===== Ô nhập tiền: tự chèn dấu phân tách hàng nghìn khi gõ + đọc số thành chữ =====
@@ -3056,7 +3147,7 @@ function renderPF() {
       ${pfEsc(f.fund.name)}${f.fund.broker ? ' · ' + pfEsc(f.fund.broker) : ''}<small>${pfMoney(f.nav, f.fund.ccy)} <span class="${pfCls(f.pnl)}">${pfPct(f.pnl_pct)}</span></small></button>`).join('')
     + '<button class="add" onclick="pfFundForm(true)">＋ Quỹ mới</button>';
   const f = pfCur(), has = !!f;
-  ['pfWiz', 'pfTxBox', 'pfAllocBox', 'pfKpiBox', 'pfProdBox', 'pfEvalBox', 'pfDuo', 'pfChartBox', 'pfHoldBox'].forEach(id => document.getElementById(id).hidden = !has);
+  ['pfWiz', 'pfTxBox', 'pfAllocBox', 'pfKpiBox', 'pfProdBox', 'pfEvalBox', 'pfDuo', 'pfVizBox', 'pfHoldBox'].forEach(id => document.getElementById(id).hidden = !has);
   document.getElementById('pfEmpty').hidden = has || !document.getElementById('pfFundBox').hidden;
   if (!has) { document.getElementById('pfgrid').classList.remove('solo'); return; }
   const c = f.fund.ccy;
@@ -3078,32 +3169,156 @@ function renderPF() {
   document.getElementById('pfBar').innerHTML = f.alloc.map(a => `<i style="width:${Math.max(0, a.pct)}%;background:${PF_COLORS[a.cls] || '#888'}" title="${pfEsc(a.label)} ${a.pct.toFixed(1)}%"></i>`).join('');
   document.getElementById('pfLeg').innerHTML = f.alloc.map(a => `<span><i style="background:${PF_COLORS[a.cls] || '#888'}"></i>${pfEsc(a.label)} ${a.pct.toFixed(1)}%</span>`).join('')
     || '<span>Chưa có tài sản</span>';
-  pfChart(f);
+  try { pfViz(f); } catch (e) { console.error(e); }
   try { pfEval(f); } catch (e) { console.error(e); }
 }
-function pfChart(f) {
-  const box = document.getElementById('pfChart'), note = document.getElementById('pfChartNote');
-  const h = f.history.filter(x => x.u);
-  if (h.length < 2) {
-    box.innerHTML = '<div class="faint" style="padding:30px 0;text-align:center">Biểu đồ hiện từ ngày thứ hai — NAV được lưu tự động mỗi ngày.</div>';
-    note.textContent = f.since ? 'theo dõi từ ' + f.since.split('-').reverse().join('/') : '';
-    return;
-  }
-  const u0 = h[0].u, b0 = (h.find(x => x.b) || {}).b;
-  const su = h.map(x => (x.u / u0 - 1) * 100), sb = b0 ? h.map(x => x.b ? (x.b / b0 - 1) * 100 : null) : [];
-  const all = su.concat(sb.filter(v => v != null), [0]);
-  const lo = Math.min(...all), hi = Math.max(...all), pad = (hi - lo) * 0.1 || 1;
-  const W = 600, H = 190, y = v => H - 18 - (v - lo + pad) / (hi - lo + 2 * pad) * (H - 30), x = i => 4 + i * (W - 8) / (h.length - 1);
-  const path = arr => arr.map((v, i) => v == null ? '' : `${i && arr[i - 1] != null ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
-  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
-    <line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="#dfe4dc" stroke-dasharray="4 4"/>
-    ${sb.length ? `<path d="${path(sb)}" fill="none" stroke="#9aa59f" stroke-width="1.5"/>` : ''}
-    <path d="${path(su)}" fill="none" stroke="var(--accent)" stroke-width="2.2"/>
-    <text x="4" y="${H - 3}" font-size="10" fill="#8a948f">${h[0].d.split('-').reverse().join('/')}</text>
-    <text x="${W - 4}" y="${H - 3}" font-size="10" fill="#8a948f" text-anchor="end">${h[h.length - 1].d.split('-').reverse().join('/')}</text></svg>`;
-  note.innerHTML = `<span style="color:var(--accent)">━ NAV/ccq ${pfPct(su[su.length - 1])}</span>`
-    + (sb.length ? ` · <span>━ ${pfEsc(f.bench_name)} ${pfPct(sb[sb.length - 1])}</span>` : '');
+// ----- Biểu đồ chỉ số của quỹ: NAV / hiệu suất, lãi lỗ theo ngày, cấu thành, so chỉ số, tỷ trọng -----
+let pfvMode = 'nav', pfvRange = 0, pfvW = 0;   // pfvRange: số ngày, 0 = tất cả
+const PFV_RANGES = [[7, '7 ngày'], [30, '30 ngày'], [90, '3 tháng'], [365, '1 năm'], [0, 'Tất cả']];
+const PFV_REF = '#7b8781';
+const pfvDay = d => d.split('-').reverse().join('/'), pfvT = d => Date.parse(d + 'T00:00:00Z') / 864e5;
+const pfvEmpty = t => `<div class="faint" style="padding:26px 0;text-align:center">${t}</div>`;
+function pfvShort(v) {   // số gọn cho trục và nhãn cột
+  const a = Math.abs(v), n = (x, u) => x.toLocaleString('vi-VN', {maximumFractionDigits: Math.abs(x) >= 100 ? 0 : Math.abs(x) >= 10 ? 1 : 2}) + u;
+  return a >= 1e9 ? n(v / 1e9, ' tỷ') : a >= 1e6 ? n(v / 1e6, ' tr') : a >= 1e3 ? n(v / 1e3, 'k') : n(v, '');
 }
+const pfvPct = v => v == null ? '—' : (v > 0 ? '+' : '') + v.toLocaleString('vi-VN', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + '%';
+function pfvTicks(lo, hi) {   // mốc trục tròn số
+  const raw = (hi - lo) / 4, p = 10 ** Math.floor(Math.log10(raw)), st = [1, 2, 2.5, 5, 10].map(m => m * p).find(s => s >= raw), out = [];
+  for (let v = Math.ceil(lo / st) * st; v <= hi; v += st) out.push(Math.abs(v) < st / 1e6 ? 0 : v);
+  return out;
+}
+function pfvSet(k, v) { if (k === 'mode') pfvMode = v; else pfvRange = v; const f = pfCur(); if (f) pfViz(f); }
+function pfvTip(box, svg, W, at) {   // at(x) → {x, html} của điểm gần nhất
+  const tip = document.createElement('div'); tip.className = 'pfrtip'; tip.hidden = true; box.appendChild(tip);
+  const cx = svg.querySelector('.cx');
+  const move = e => {
+    const r = svg.getBoundingClientRect(), p = at((e.clientX - r.left) * W / r.width);
+    if (cx) { cx.setAttribute('x1', p.x); cx.setAttribute('x2', p.x); cx.setAttribute('visibility', 'visible'); }
+    tip.innerHTML = p.html; tip.hidden = false;
+    const px = p.x * r.width / W, w = tip.offsetWidth;
+    tip.style.left = Math.max(0, px + 12 + w > r.width ? px - w - 12 : px + 12) + 'px';
+  };
+  svg.addEventListener('pointermove', move); svg.addEventListener('pointerdown', move);
+  svg.addEventListener('pointerleave', () => { tip.hidden = true; if (cx) cx.setAttribute('visibility', 'hidden'); });
+}
+function pfViz(f) {
+  const c = f.fund.ccy, all = f.history.filter(x => x.u), box = pfEl('pfVizBox');
+  if (box.hidden) return;
+  pfvW = box.clientWidth;
+  const total = all.length ? pfvT(all[all.length - 1].d) - pfvT(all[0].d) : 0;
+  const ranges = PFV_RANGES.filter(([d]) => !d || d < total);
+  const range = ranges.some(([d]) => d === pfvRange) ? pfvRange : 0;
+  const from = range ? all.findIndex(x => pfvT(x.d) >= pfvT(all[all.length - 1].d) - range) : 0;
+  const h = all.slice(from);
+  const btn = (on, k, v, t) => `<button type="button" class="${on ? 'on' : ''}" aria-pressed="${on}" onclick="pfvSet('${k}', ${typeof v === 'string' ? `'${v}'` : v})">${t}</button>`;
+  pfEl('pfvMode').innerHTML = btn(pfvMode === 'nav', 'mode', 'nav', 'NAV và vốn') + btn(pfvMode === 'ret', 'mode', 'ret', 'Hiệu suất %');
+  pfEl('pfvRange').innerHTML = ranges.length > 1 ? ranges.map(([d, t]) => btn(d === range, 'range', d, t)).join('') : '';
+  pfvLine(f, h, c); pfvDaily(all, from, c); pfvParts(f, c); pfvBench(f, all); pfvWeights(f);
+}
+function pfvLine(f, h, c) {
+  const box = pfEl('pfvLine'), nav = pfvMode === 'nav';
+  if (h.length < 2) { box.innerHTML = pfvEmpty('Biểu đồ hiện từ ngày thứ hai, NAV được lưu tự động mỗi ngày.'); pfEl('pfvNote').textContent = ''; return; }
+  const b0 = (h.find(x => x.b) || {}).b, S = nav
+    ? [{n: 'NAV', col: 'var(--ink)', v: h.map(x => x.nav)}, {n: 'Vốn ròng', col: PFV_REF, dash: 1, step: 1, v: h.map(x => x.inv)}]
+    : [{n: 'Quỹ', col: 'var(--ink)', v: h.map(x => (x.u / h[0].u - 1) * 100)}].concat(b0 ? [{n: f.bench_name, col: PFV_REF, dash: 1, v: h.map(x => x.b ? (x.b / b0 - 1) * 100 : null)}] : []);
+  const vals = S.flatMap(s => s.v).filter(v => v != null).concat(nav ? [] : [0]);
+  let lo = Math.min(...vals), hi = Math.max(...vals); const pad = (hi - lo) * .12 || Math.abs(hi) * .02 || 1; lo -= pad; hi += pad;
+  const W = Math.max(280, box.clientWidth), HT = 230, L = 52, R = W < 480 ? 62 : 92, T = 10, B = 22;
+  const t0 = pfvT(h[0].d), t1 = pfvT(h[h.length - 1].d), x = d => L + (pfvT(d) - t0) / (t1 - t0 || 1) * (W - L - R), y = v => T + (hi - v) / (hi - lo) * (HT - T - B);
+  const ax = v => nav ? pfvShort(v) : v.toLocaleString('vi-VN', {maximumFractionDigits: 1}) + '%', full = v => v == null ? '—' : nav ? pfMoney(v, c) : pfvPct(v);
+  const path = s => { let on = false; return s.v.map((v, i) => { if (v == null) return ''; const X = x(h[i].d).toFixed(1), Y = y(v).toFixed(1), o = on; on = true; return !o ? `M${X},${Y}` : s.step ? `H${X}V${Y}` : `L${X},${Y}`; }).join(''); };
+  const ends = S.map(s => { let i = s.v.length - 1; while (i > 0 && s.v[i] == null) i--; return {s, v: s.v[i], X: x(h[i].d), ly: y(s.v[i])}; }).sort((a, b) => a.ly - b.ly);
+  if (ends.length > 1 && ends[1].ly - ends[0].ly < 28) { const m = (ends[0].ly + ends[1].ly) / 2; ends[0].ly = m - 14; ends[1].ly = m + 14; }
+  ends.forEach(e => { e.ly = Math.min(HT - B - 12, Math.max(T + 6, e.ly)); });
+  if (ends.length > 1 && ends[1].ly - ends[0].ly < 28) { if (ends[0].ly <= T + 6) ends[1].ly = ends[0].ly + 28; else ends[0].ly = ends[1].ly - 28; }
+  const grid = pfvTicks(lo, hi);
+  const near = h.reduce((m, p) => Math.abs(pfvT(p.d) - (t0 + t1) / 2) < Math.abs(pfvT(m.d) - (t0 + t1) / 2) ? p : m, h[0]).d;
+  const mid = W > 560 && Math.min(x(near) - L, W - R - x(near)) > 110 ? near : null;
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${HT}" height="${HT}" role="img" aria-label="${S.map((s, i) => `${pfEsc(s.n)}: ${full(ends.find(e => e.s === s).v)}`).join(', ')}">
+    ${grid.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(v) + 3.5}" text-anchor="end">${ax(v)}</text>`).join('')}
+    ${nav ? '' : `<line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="#b9c2bb"/>`}
+    ${S.slice().reverse().map(s => `<path d="${path(s)}" fill="none" stroke="${s.col}" stroke-width="2" stroke-linejoin="round" ${s.dash ? 'stroke-dasharray="5 4"' : ''}/>`).join('')}
+    ${ends.map(e => `<circle cx="${e.X}" cy="${y(e.v)}" r="4" fill="${e.s.col}" stroke="#fff" stroke-width="2"/><text class="n" x="${W - R + 9}" y="${e.ly - 2}">${pfEsc(e.s.n)}</text><text class="v" x="${W - R + 9}" y="${e.ly + 11}">${nav ? ax(e.v) : pfvPct(e.v)}</text>`).join('')}
+    <text x="${L}" y="${HT - 5}">${pfvDay(h[0].d)}</text>${mid ? `<text x="${x(mid)}" y="${HT - 5}" text-anchor="middle">${pfvDay(mid)}</text>` : ''}<text x="${W - R}" y="${HT - 5}" text-anchor="end">${pfvDay(h[h.length - 1].d)}</text>
+    <line class="cx" y1="${T}" y2="${HT - B}" stroke="var(--ink)" opacity=".35" visibility="hidden"/><rect x="0" y="0" width="${W}" height="${HT}" fill="transparent"/></svg>`;
+  pfvTip(box, box.querySelector('svg'), W, X => {
+    let k = 0; h.forEach((p, i) => { if (Math.abs(x(p.d) - X) < Math.abs(x(h[k].d) - X)) k = i; });
+    const p = h[k];
+    return {x: x(p.d), html: `${pfvDay(p.d)}<br>` + S.map(s => `${pfEsc(s.n)} <b>${full(s.v[k])}</b>`).join('<br>') + (nav ? `<br>Lãi / lỗ <b>${pfMoney(p.nav - p.inv, c, true)}</b>` : '')};
+  });
+  const z = h[h.length - 1];
+  pfEl('pfvNote').textContent = nav ? (z.nav >= z.inv ? 'NAV đang cao hơn vốn ròng ' : 'NAV đang thấp hơn vốn ròng ') + pfMoney(Math.abs(z.nav - z.inv), c)
+    : `NAV / chứng chỉ quỹ, tính từ ${pfvDay(h[0].d)}` + (b0 ? '' : ' · quỹ này chưa có dữ liệu chỉ số tham chiếu');
+}
+function pfvDaily(all, from, c) {   // lãi/lỗ của kỳ = NAV thay đổi − tiền nạp/rút trong kỳ
+  const box = pfEl('pfvDaily'), note = pfEl('pfvDailyNote');
+  let D = all.map((x, i) => i && i > from - (from ? 1 : 0) ? {d: x.d, p: all[i - 1].d, v: x.nav - all[i - 1].nav - (x.inv - all[i - 1].inv)} : null).filter(Boolean);
+  D.forEach(q => { if (Math.abs(q.v) < Math.abs(all[all.length - 1].nav) * 1e-9) q.v = 0; });   // sai số làm tròn
+  if (!D.length) { box.innerHTML = pfvEmpty('Cần từ 2 ngày NAV.'); note.textContent = ''; return; }
+  const unit = D.length > 300 ? 'tháng' : D.length > 45 ? 'tuần' : 'ngày';
+  if (unit !== 'ngày') {
+    const g = new Map();
+    D.forEach(q => { const k = unit === 'tháng' ? q.d.slice(0, 7) : Math.floor((pfvT(q.d) + 3) / 7), o = g.get(k); if (o) { o.v += q.v; o.d = q.d; } else g.set(k, {...q}); });
+    D = [...g.values()];
+  }
+  const up = D.filter(q => q.v > 0).length, dn = D.filter(q => q.v < 0).length;
+  note.textContent = `${up} ${unit} lãi · ${dn} ${unit} lỗ`;
+  const W = Math.max(240, box.clientWidth), HT = 190, L = 60, R = 6, T = 16, B = 22;
+  let hi = Math.max(0, ...D.map(q => q.v)), lo = Math.min(0, ...D.map(q => q.v)); if (hi === lo) hi = 1;
+  const pad = (hi - lo) * .06; if (hi > 0) hi += pad; if (lo < 0) lo -= pad;
+  const y = v => T + (hi - v) / (hi - lo) * (HT - T - B), st = (W - L - R) / D.length, bw = Math.max(2, Math.min(28, st - 2)), mid = i => L + st * (i + .5);
+  const bar = (q, i) => {
+    if (!q.v) return `<rect x="${mid(i) - bw / 2}" y="${y(0) - 1}" width="${bw}" height="2" fill="#b9c2bb"/>`;
+    const h = Math.max(1.5, Math.abs(y(q.v) - y(0))), r = Math.min(4, h, bw / 2), X = mid(i) - bw / 2, y0 = y(0), s = q.v > 0 ? -1 : 1, e = y0 + s * h;
+    return `<path d="M${X},${y0}V${e - s * r}Q${X},${e} ${X + r},${e}H${X + bw - r}Q${X + bw},${e} ${X + bw},${e - s * r}V${y0}Z" fill="var(${q.v > 0 ? '--up' : '--dn'})"/>`;
+  };
+  const tk = [...new Set([hi > 0 && D.some(q => q.v > 0) ? Math.max(...D.map(q => q.v)) : 0, 0, D.some(q => q.v < 0) ? Math.min(...D.map(q => q.v)) : 0])].filter(v => !v || Math.abs(y(v) - y(0)) > 13);
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${HT}" height="${HT}" role="img" aria-label="Lãi lỗ theo ${unit}: ${up} ${unit} lãi, ${dn} ${unit} lỗ">
+    ${tk.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${v ? 'var(--line)' : '#b9c2bb'}"/><text x="${L - 6}" y="${y(v) + 3.5}" text-anchor="end">${v > 0 ? '+' : ''}${pfvShort(v)}</text>`).join('')}
+    ${D.map(bar).join('')}<text x="${L}" y="${HT - 5}">${pfvDay(D[0].d)}</text>${D.length > 1 ? `<text x="${W - R}" y="${HT - 5}" text-anchor="end">${pfvDay(D[D.length - 1].d)}</text>` : ''}
+    <line class="cx" y1="${T}" y2="${HT - B}" stroke="var(--ink)" opacity=".25" visibility="hidden"/><rect x="0" y="0" width="${W}" height="${HT}" fill="transparent"/></svg>`;
+  pfvTip(box, box.querySelector('svg'), W, X => {
+    const i = Math.max(0, Math.min(D.length - 1, Math.floor((X - L) / st))), q = D[i], gap = pfvT(q.d) - pfvT(q.p) > 1;
+    return {x: mid(i), html: `${gap ? pfvDay(q.p) + ' → ' : ''}${pfvDay(q.d)}<br><b class="${pfCls(q.v)}">${pfMoney(q.v, c, true)}</b>`};
+  });
+}
+function pfvParts(f, c) {   // thác nước từ 0: từng phần cộng dồn thành lãi/lỗ tổng
+  const box = pfEl('pfvParts'), P = [['Đã thực hiện', f.realized], ['Chưa thực hiện', f.unreal], ['Cổ tức', f.dividends], ['Thu nhập khác', f.income]];
+  const rest = f.pnl - P.reduce((a, p) => a + p[1], 0);
+  if (Math.abs(rest) > Math.max(1, Math.abs(f.nav)) * 1e-6) P.push(['Phí, thuế ghi riêng', rest]);
+  let run = 0; const R = P.filter((p, i) => i < 2 || p[1]).map(([n, v]) => { const a = run; run += v; return {n, v, a, b: run}; });
+  R.push({n: 'Lãi / lỗ tổng', v: f.pnl, a: 0, b: f.pnl, tot: 1});
+  const lo = Math.min(0, ...R.map(r => Math.min(r.a, r.b))), hi = Math.max(0, ...R.map(r => Math.max(r.a, r.b))), k = v => (v - lo) / (hi - lo || 1) * 100;
+  box.style.setProperty('--vw', Math.ceil(Math.max(...R.map(r => pfMoney(r.v, c, true).length)) * 7.4) + 'px');   // cùng bề rộng để vạch 0 thẳng hàng
+  box.innerHTML = R.map(r => `<div class="pfvr${r.tot ? ' tot' : ''}"><span>${r.n}</span><div class="tr"><div class="z" style="left:${k(0)}%"></div>${r.v ? `<i class="${r.v > 0 ? 'up' : 'dn'}" style="left:${Math.min(k(r.a), k(r.b), 99.2)}%;width:${Math.max(.8, Math.abs(k(r.b) - k(r.a)))}%"></i>` : ''}</div><b class="${pfCls(r.v)}">${pfMoney(r.v, c, true)}</b></div>`).join('');
+}
+function pfvBench(f, all) {
+  const box = pfEl('pfvBench'), e = f.eval, B = all.map(x => x.b).filter(Boolean);
+  pfEl('pfvBenchNote').textContent = f.bench_name && B.length > 1 ? 'từ lúc theo dõi quỹ' : '';
+  let ret = null, mdd = null, vol = null;
+  if (B.length > 1) {
+    ret = f.bench_ret; let pk = 0; mdd = 0; B.forEach(v => { pk = Math.max(pk, v); mdd = Math.min(mdd, (v / pk - 1) * 100); });
+    // Cùng công thức với biến động của quỹ (app/portfolio.py)
+    const r = B.slice(1).map((v, i) => v / B[i] - 1), m = r.reduce((a, b) => a + b, 0) / r.length;
+    if (e.vol != null && r.length > 1) vol = Math.sqrt(r.reduce((a, v) => a + (v - m) ** 2, 0) / (r.length - 1) * 252) * 100;
+  }
+  const rows = [['Lợi nhuận', e.ret, ret, 'cao hơn là tốt hơn'], ['Sụt giảm tối đa', e.mdd, mdd, 'gần 0 là tốt hơn'], ['Biến động năm hoá', e.vol, vol, 'thấp hơn là ổn định hơn']];
+  if (rows.every(r => r[1] == null)) { box.innerHTML = pfvEmpty('Cần từ 2 ngày NAV.'); return; }
+  const v = rows.flatMap(r => [r[1], r[2]]).filter(x => x != null), lo = Math.min(0, ...v), hi = Math.max(0, ...v), k = x => (x - lo) / (hi - lo || 1) * 100;
+  const bar = (n, x, col) => x == null ? '' : `<div class="pfvr"><span>${pfEsc(n)}</span><div class="tr"><div class="z" style="left:${k(0)}%"></div><i style="background:${col};left:${Math.min(k(0), k(x), 99.2)}%;width:${Math.max(.8, Math.abs(k(x) - k(0)))}%"></i></div><b>${x.toLocaleString('vi-VN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}%</b></div>`;
+  box.innerHTML = rows.map(([n, a, b, s]) => `<div class="pfvg"><div><b>${n}</b> <span class="faint">${s}</span></div>${a == null ? '<div class="faint">chưa đủ dữ liệu</div>' : bar('Quỹ', a, 'var(--ink)') + bar(f.bench_name || '', b, PFV_REF)}</div>`).join('');
+}
+function pfvWeights(f) {
+  const box = pfEl('pfvWeights');
+  if (!(f.nav > 0)) { box.innerHTML = pfvEmpty('Chưa có tài sản.'); return; }
+  const L = f.holdings.map(h => ({n: h.symbol + (h.mode === 'fut' ? ' · HĐTL' : ''), v: h.value / f.nav * 100})).sort((a, b) => b.v - a.v);
+  if (L.length > 7) { const r = L.splice(6); L.push({n: `Khác (${r.length} mã)`, v: r.reduce((a, b) => a + b.v, 0)}); }
+  L.push({n: 'Tiền mặt', v: f.cash / f.nav * 100, cash: 1});
+  const hi = Math.max(100, ...L.map(x => x.v)), lo = Math.min(0, ...L.map(x => x.v)), k = v => (v - lo) / (hi - lo) * 100;
+  box.innerHTML = L.map(x => `<div class="pfvr"><span>${pfEsc(x.n)}</span><div class="tr"><div class="z" style="left:${k(0)}%"></div><i style="background:${x.v < 0 ? 'var(--dn)' : x.cash ? PFV_REF : 'var(--ink)'};left:${Math.min(k(0), k(x.v))}%;width:${Math.max(.8, Math.abs(k(x.v) - k(0)))}%"></i></div><b>${x.v.toLocaleString('vi-VN', {minimumFractionDigits: 1, maximumFractionDigits: 1})}%</b></div>`).join('');
+}
+new ResizeObserver(() => { const b = pfEl('pfVizBox'), f = pf && pf.funds && pfCur(); if (f && !b.hidden && b.clientWidth && b.clientWidth !== pfvW) pfViz(f); }).observe(document.getElementById('pfVizBox'));
 // ----- Đánh giá danh mục: radar so sánh các quỹ, bảng chỉ số, đóng góp theo mã, sụt giảm -----
 const PF_FUND_COLORS = ['#1a8a5f', '#d9822b', '#2f6fb0', '#c23b7a'];   // màu theo quỹ (thứ tự tạo), không theo hạng
 const PF_AXES = [['perf', 'Hiệu suất'], ['alpha', 'Vượt chỉ số'], ['stable', 'Ổn định'], ['dd', 'Chống sụt giảm'], ['div', 'Đa dạng hoá'], ['pick', 'Chọn mã']];
@@ -3353,7 +3568,7 @@ function pfWizard(f) {
     `<button type="button" class="pfcard${m === pfForm ? ' on' : ''}" aria-pressed="${m === pfForm}" onclick="pfChoose('${pfGrp}', '${m}')"><b>${PF_FORMS[m][0]}</b><span>${PF_FORMS[m][1]}</span>
       ${pfGrp === 'cash' ? '' : `<small>${stat(sum(pfGrp, m))}</small>`}</button>`).join('');
   pfEl('pfTxBox').hidden = !pfForm;
-  if (pfIsProd()) ['pfKpiBox', 'pfAllocBox', 'pfEvalBox', 'pfDuo', 'pfChartBox'].forEach(id => pfEl(id).hidden = true);
+  if (pfIsProd()) ['pfKpiBox', 'pfAllocBox', 'pfEvalBox', 'pfDuo', 'pfVizBox'].forEach(id => pfEl(id).hidden = true);
   pfEl('pfgrid').classList.toggle('solo', pfIsProd() && !pfForm);
   pfEl('pfProdBox').hidden = !pfIsProd();
   if (pfIsProd()) {
@@ -3529,6 +3744,7 @@ async function pfAddTx() {
 // ---- Bảng vị thế / lệnh đã đóng / lịch sử ----
 function pfSetView(v) { pfView = v; renderPF(); }
 const pfTag = (mode, vi) => vi ? `<span class="pfbadge${mode === 'fut' ? ' fut' : ''}">${pfEsc(vi)}</span>` : '';
+const PF_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const pfDay = d => d ? d.split('-').reverse().join('/') : '—';
 function pfTables(f) {
   const c = f.fund.ccy, hs = f.holdings.filter(h => pfIn(h, h.mode)), txs = f.tx.filter(x => pfIn(x, x.m));
@@ -3541,18 +3757,18 @@ function pfTables(f) {
   const none = t => `<tbody><tr><td class="faint">${t}</td></tr></tbody>`;
   let html = '', note = '';
   if (pfView === 'open') {
-    note = 'Giá vốn bình quân gồm phí · ✎ sửa giá tài sản tự nhập';
+    note = 'Nút mắt: đánh giá rủi ro hiện tại · giá vốn bình quân gồm phí · ✎ sửa giá tài sản tự nhập';
     html = hs.length ? `<thead><tr><th>Mã</th><th class="r">Khối lượng</th><th class="r">Giá vốn</th><th class="r">Giá hiện tại</th>
         <th class="r">Giá trị</th><th class="r">Lãi / lỗ</th><th class="r">Hôm nay</th><th class="pfact"></th></tr></thead><tbody>` + hs.map(h => {
       const px = h.src === 'manual' ? `${pfPx(h.price)} <button class="pfedit" title="Cập nhật giá" onclick="pfSetPrice('${pfEsc(h.symbol)}', ${h.price || 0})">✎</button>`
         : `${pfPx(h.price)}${h.chg != null ? ` <div class="${pfCls(h.chg)}">${pfPct(h.chg)}</div>` : ''}${h.src === 'last' ? ' <span class="faint" title="Không có giá trực tiếp, dùng giá giao dịch gần nhất">*</span>' : ''}`;
       return `<tr><td><b>${pfEsc(h.symbol)}</b> ${pfTag(h.mode, h.mode_vi)}${h.liq ? ' <span class="pfbadge liq" title="Ký quỹ + lãi/lỗ ≤ 0">Chạm thanh lý</span>' : ''}
-          <div class="faint">${pfEsc(h.name)}${h.since ? ' · mở ' + pfDay(h.since) : ''}</div></td>
+          <div class="faint">${pfEsc(h.name)}${h.since ? ' · mở ' + pfDay(h.since) : ''}${h.stop || h.target ? `<br>cắt lỗ ${pfPx(h.stop)} · chốt lời ${pfPx(h.target)}` : ''}</div></td>
         <td class="r mono">${pfNum(h.qty, 6)}</td><td class="r mono">${pfPx(h.avg)}</td><td class="r mono">${px}</td>
         <td class="r mono">${pfMoney(h.value, c)}<div class="faint">${h.mode === 'fut' ? `ký quỹ ${pfMoney(h.margin, c)}<br>thanh lý ≈ ${h.liq_px > 0 ? pfPx(h.liq_px) : 'không có'}` : h.weight != null ? h.weight.toFixed(1) + '% NAV' : ''}</div></td>
         <td class="r mono ${pfCls(h.pnl)}">${pfMoney(h.pnl, c, true)}<div>${pfPct(h.pnl_pct)}</div></td>
         <td class="r mono ${pfCls(h.day)}">${h.chg != null ? pfMoney(h.day, c, true) : '—'}</td>
-        <td class="pfact"><button type="button" class="btn sm pfclose" data-hk="${pfEsc(h.hk)}" onclick="pfCloseOpen(this.dataset.hk)">Đóng lệnh</button></td></tr>`;
+        <td class="pfact"><span class="pfbtns"><button type="button" class="pfeye" data-hk="${pfEsc(h.hk)}" title="Xem đánh giá rủi ro hiện tại" aria-label="Xem đánh giá rủi ro ${pfEsc(h.symbol)}">${PF_EYE}</button><button type="button" class="btn sm pfclose" data-hk="${pfEsc(h.hk)}" onclick="pfCloseOpen(this.dataset.hk)">Đóng lệnh</button></span></td></tr>`;
     }).join('') + '</tbody>'
       : none(pfForm ? 'Chưa có vị thế. Điền phiếu lệnh để mở vị thế đầu tiên.' : pfGrp ? 'Chưa có vị thế. Chọn hình thức ở bước 2 để đặt lệnh.' : 'Chưa có vị thế. Chọn sản phẩm ở bước 1 để đặt lệnh.');
   } else if (pfView === 'closed') {
@@ -3566,15 +3782,17 @@ function pfTables(f) {
         <td><button class="pfx" title="Xoá lần đóng này (mở lại vị thế)" aria-label="Xoá lần đóng" onclick="pfDelTx(${x.id})">✕</button></td></tr>`).join('') + '</tbody>'
       : none('Chưa có lệnh nào được đóng.');
   } else {
-    note = 'Xoá giao dịch nhập sai, số liệu tự tính lại';
+    note = 'Nút mắt ở lệnh mua / mở còn hiệu lực: đánh giá rủi ro hiện tại · xoá giao dịch nhập sai, số liệu tự tính lại';
     html = txs.length ? `<thead><tr><th>Ngày</th><th>Loại</th><th>Mã</th><th class="r">Khối lượng</th><th class="r">Giá</th>
         <th class="r">Phí</th><th class="r">Tiền vào / ra</th><th>Ghi chú</th><th></th></tr></thead><tbody>` + txs.map(x => {
       const vi = x.m === 'fut' ? (x.type === 'sell' ? 'Đóng' : 'Mở') : x.type_vi;
+      // Lệnh mua / mở mà vị thế còn mở: có nút mắt để xem rủi ro hiện tại của vị thế đó.
+      const hk = x.type === 'buy' ? (x.m === 'fut' ? `${x.key}|F|${x.side === 'short' ? 'S' : 'L'}` : x.key) : null, open = hk && f.holdings.some(h => h.hk === hk && x.day >= (h.since || ''));
       return `<tr><td class="mono">${pfDay(x.day)}</td><td>${pfEsc(vi)} ${pfTag(x.m, x.mode_vi)}</td><td><b>${pfEsc(x.symbol || '')}</b></td>
         <td class="r mono">${x.qty != null ? pfNum(x.qty, 6) : ''}</td><td class="r mono">${x.price ? pfPx(x.price) : ''}</td>
         <td class="r mono">${x.fee ? pfMoney(x.fee, c) : ''}</td><td class="r mono ${pfCls(x.cash)}">${x.type === 'bonus' ? '' : pfMoney(x.cash, c, true)}</td>
         <td class="faint" style="white-space:normal;max-width:220px">${pfEsc(x.note || '')}</td>
-        <td><button class="pfx" title="Xoá giao dịch" aria-label="Xoá giao dịch" onclick="pfDelTx(${x.id})">✕</button></td></tr>`;
+        <td><span class="pfbtns">${open ? `<button type="button" class="pfeye" data-hk="${pfEsc(hk)}" title="Xem đánh giá rủi ro hiện tại" aria-label="Xem đánh giá rủi ro ${pfEsc(x.symbol)}">${PF_EYE}</button>` : ''}<button class="pfx" title="Xoá giao dịch" aria-label="Xoá giao dịch" onclick="pfDelTx(${x.id})">✕</button></span></td></tr>`;
     }).join('') + '</tbody>' : none('Chưa có giao dịch.');
   }
   pfEl('pfHold').innerHTML = html;
@@ -3582,6 +3800,158 @@ function pfTables(f) {
   const heads = [...pfEl('pfHold').querySelectorAll('thead th')].map(t => t.textContent);
   pfEl('pfHold').querySelectorAll('tbody tr').forEach(tr => heads.length ? [...tr.cells].forEach((td, i) => td.dataset.l = heads[i]) : tr.classList.add('jempty'));
   pfEl('pfHoldNote').innerHTML = note;
+}
+// ---- Rủi ro vị thế đang mở (nút mắt) ----
+let pfRk = null, pfRkSeq = 0, pfRkTimer = null;   // {fid, hk, cls, ev, dirty, hist, histAt}
+pfEl('pfHold').addEventListener('click', e => { const b = e.target.closest('.pfeye'); if (b) pfRiskOpen(b.dataset.hk); });
+function pfRiskOpen(hk) {
+  const f = pfCur(), h = f && f.holdings.find(x => x.hk === hk); if (!h) return;
+  pfRk = {fid: f.fund.id, hk, cls: h.cls, ev: null, dirty: false};
+  pfEl('pfr-title').innerHTML = `Rủi ro vị thế · ${pfEsc(h.symbol)} ${pfTag(h.mode, h.mode_vi)}`;
+  pfEl('pfr-stop').value = h.stop || ''; pfEl('pfr-target').value = h.target || '';
+  pfEl('pfr-top').innerHTML = '<div class="faint" style="padding:18px 0">Đang đánh giá theo giá hiện tại…</div>';
+  ['pfr-body', 'pfr-refs', 'pfr-msg', 'pfr-ts', 'pfr-hist'].forEach(id => pfEl(id).innerHTML = '');
+  pfEl('pfr-hist').hidden = true;
+  pfEl('pfr-form').hidden = true;
+  pfEl('pfRiskModal').hidden = false; document.body.style.overflow = 'hidden';
+  pfEl('pfr-re').focus();
+  pfRiskLoad(); pfRiskHist();
+}
+function pfRiskHide() {
+  if (pfEl('pfRiskModal').hidden) return;
+  const hk = pfRk && pfRk.hk;
+  pfEl('pfRiskModal').hidden = true; document.body.style.overflow = ''; pfRk = null; pfRkSeq++; clearTimeout(pfRkTimer);
+  const eye = [...pfEl('pfHold').querySelectorAll('.pfeye')].find(b => b.dataset.hk === hk);
+  if (eye) eye.focus();
+}
+function pfRiskToClose() { const hk = pfRk.hk; pfRiskHide(); pfCloseOpen(hk); }
+function pfRiskType() { pfRk.dirty = true; pfEl('pfr-msg').textContent = 'Đang thử, chưa lưu'; clearTimeout(pfRkTimer); pfRkTimer = setTimeout(() => pfRiskLoad(), 350); }
+function pfRiskUse(id, v) { pfEl(id).value = v; pfRiskType(); }
+async function pfRiskLoad(save) {
+  if (!pfRk) return;
+  clearTimeout(pfRkTimer);
+  const seq = ++pfRkSeq, me = pfRk, msg = pfEl('pfr-msg');
+  const stop = pfReadPx(pfEl('pfr-stop').value, me.cls), target = pfReadPx(pfEl('pfr-target').value, me.cls);
+  if (Number.isNaN(stop) || Number.isNaN(target)) { msg.innerHTML = '<span class="dn">Cắt lỗ / chốt lời không phải là số.</span>'; return; }
+  let r; try { r = await pfPost(`/portfolio/funds/${me.fid}/risk`, {hk: me.hk, stop, target, save: !!save}); } catch (e) { r = {ok: false, error: 'Không kết nối được máy chủ.'}; }
+  if (seq !== pfRkSeq || pfRk !== me) return;
+  if (!r.ok) {
+    if (me.ev) msg.innerHTML = `<span class="dn">${pfEsc(r.error)}</span>`;
+    else pfEl('pfr-top').innerHTML = `<div class="rerr">${pfEsc(r.error || 'Không đánh giá được.')}</div>`;
+    return;
+  }
+  me.ev = r;
+  if (save) { me.dirty = false; msg.innerHTML = '<span class="up">Đã lưu</span>'; loadPF(); pfRiskHist(); }
+  else msg.textContent = me.dirty ? 'Đang thử, chưa lưu' : '';
+  pfRiskRender(r);
+  if (!me.dirty && me.hist && me.hist.points.length && r.score != null) {   // kéo điểm cuối theo lần chấm mới nhất
+    Object.assign(me.hist.points[me.hist.points.length - 1], {t: Date.parse(r.ts) / 1000, s: r.score, p: r.price});
+    pfRiskChart();
+  }
+}
+setInterval(() => {
+  if (!pfRk || !pfRk.ev || document.hidden) return;
+  pfRiskLoad();
+  if (Date.now() - (pfRk.histAt || 0) > 300000) pfRiskHist();
+}, 30000);
+// ---- Biểu đồ điểm rủi ro từ lúc vào lệnh: nét liền = điểm đã ghi, nét đứt = ước tính từ giá quá khứ ----
+async function pfRiskHist() {
+  const me = pfRk; if (!me) return;
+  me.histAt = Date.now();
+  let r; try { r = await (await fetch(`/portfolio/funds/${me.fid}/risk-history?hk=${encodeURIComponent(me.hk)}`, {cache: 'no-store'})).json(); } catch (e) { return; }
+  if (pfRk !== me || !r.ok) return;
+  me.hist = r; pfRiskChart();
+}
+function pfRiskChart() {
+  const box = pfEl('pfr-hist'), H = pfRk && pfRk.hist; if (!H) return;
+  box.hidden = false;
+  const title = '<span class="ct sm">Rủi ro từ lúc vào lệnh tới hiện tại</span>';
+  if (H.points.length < 2) { box.innerHTML = `<div class="pfrhh">${title}</div><div class="faint" style="margin-top:4px">${pfEsc(H.note || 'Chưa đủ dữ liệu để vẽ.')}</div>`; return; }
+  const P = H.points, n = P.length, a = P[0], z = P[n - 1], d = z.s - a.s, hi = P.reduce((m, p) => p.s > m.s ? p : m, a), lo = P.reduce((m, p) => p.s < m.s ? p : m, a);
+  const W = Math.max(280, box.clientWidth), HT = 170, L = 26, R = 34, T = 12, B = 20;
+  const span = Math.max(1, z.t - a.t), x = t => L + (t - a.t) / span * (W - L - R), pad = Math.max(4, (24 - (hi.s - lo.s)) / 2);
+  // Trục đứng thu quanh vùng dao động (tối thiểu 24 điểm) để thấy rõ tăng / giảm.
+  const Y0 = Math.max(0, Math.floor(Math.min(lo.s - pad, 100 - 24))), Y1 = Math.min(100, Math.ceil(Math.max(hi.s + pad, 24)));
+  const y = s => T + (Y1 - s) / (Y1 - Y0) * (HT - T - B);
+  const when = t => new Date(t * 1000).toLocaleString('vi-VN', {timeZone: VN_TZ, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false});
+  const seg = (p, q) => `M${x(p.t).toFixed(1)},${y(p.s).toFixed(1)}L${x(q.t).toFixed(1)},${y(q.s).toFixed(1)}`;
+  let est = '', real = '';
+  for (let i = 1; i < n; i++) if (P[i].est || P[i - 1].est) est += seg(P[i - 1], P[i]); else real += seg(P[i - 1], P[i]);
+  const band = (u, v, c, o, l) => {
+    u = Math.min(u, Y1); v = Math.max(v, Y0); if (u <= v) return '';
+    const h = y(v) - y(u);
+    return `<rect x="${L}" y="${y(u)}" width="${W - L - R}" height="${h}" fill="var(${c})" opacity="${o}"/>${h > 18 ? `<text class="z" x="${W - R - 6}" y="${y(u) + 13}" text-anchor="end">${l}</text>` : ''}`;
+  };
+  const ev = H.events.slice(1).map(e => `<line x1="${x(e.t)}" x2="${x(e.t)}" y1="${T}" y2="${HT - B}" stroke="var(--mut)" stroke-dasharray="2 3" opacity=".7"><title>${pfEsc(e.label)}</title></line>`).join('');
+  const f = s => (s > 0 ? '+' : '') + s, near = x(z.t) - x(a.t) < 60;
+  const ticks = [.33, .67].map(k => a.t + span * k).map(t => `<text x="${x(t)}" y="${HT - 5}" text-anchor="middle">${when(t).replace(',', '')}</text>`).join('');
+  box.innerHTML = `<div class="pfrhh">${title}<span class="faint">Lúc vào <b>${a.s}</b> → hiện tại <b>${z.s}</b> · <b class="${d > 0 ? 'dn' : d < 0 ? 'up' : ''}" style="color:var(${d > 0 ? '--dn' : d < 0 ? '--up' : '--ink'})">${d > 0 ? '▲ tăng ' + d : d < 0 ? '▼ giảm ' + -d : 'không đổi'}${d ? ' điểm' : ''}</b> · cao nhất <b>${hi.s}</b> (${when(hi.t)}) · thấp nhất <b>${lo.s}</b> (${when(lo.t)})</span></div>
+    <div class="pfrhc"><svg viewBox="0 0 ${W} ${HT}" role="img" aria-label="Điểm rủi ro từ ${a.s} lúc vào lệnh tới ${z.s} hiện tại, cao nhất ${hi.s}, thấp nhất ${lo.s}">
+      ${band(100, 60, '--dn', .1, 'Rủi ro cao')}${band(60, 35, '--mid', .05, 'Trung bình')}${band(35, 0, '--up', .08, 'Thấp')}
+      ${[Y0, Y1].concat([35, 60].filter(s => s - Y0 > 2 && Y1 - s > 2)).map(s => `<line x1="${L}" x2="${W - R}" y1="${y(s)}" y2="${y(s)}" stroke="var(--line)"/><text x="${L - 5}" y="${y(s) + 3.5}" text-anchor="end">${s}</text>`).join('')}
+      ${ev}<path d="${est}" fill="none" stroke="var(--ink)" stroke-width="1.8" stroke-dasharray="4 3" opacity=".6"/><path d="${real}" fill="none" stroke="var(--ink)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="${x(a.t)}" cy="${y(a.s)}" r="4" fill="#fff" stroke="var(--ink)" stroke-width="2"/><circle cx="${x(z.t)}" cy="${y(z.s)}" r="4.5" fill="var(--ink)" stroke="#fff" stroke-width="2"/>
+      <text class="v" x="${x(z.t) + 8}" y="${y(z.s) + 4}">${z.s}</text>${near ? '' : `<text x="${x(a.t)}" y="${HT - 5}">Vào lệnh</text>`}${W > 480 && !near ? ticks : ''}<text x="${W - R}" y="${HT - 5}" text-anchor="end">Hiện tại</text>
+      <line class="cx" y1="${T}" y2="${HT - B}" stroke="var(--ink)" opacity=".35" visibility="hidden"/><circle class="cp" r="4" fill="var(--accent)" stroke="#fff" stroke-width="2" visibility="hidden"/>
+      <rect class="hit" x="${L}" y="0" width="${W - L}" height="${HT}" fill="transparent"/></svg><div class="pfrtip" hidden></div></div>
+    <div class="faint" style="margin-top:4px">${H.has_est ? 'Nét đứt: ước tính từ giá quá khứ; tin tức, chính sách và cắt lỗ lấy theo lần ghi gần nhất. ' : ''}Nét liền: điểm FinWatch đã chấm, ghi mỗi 10 phút.${H.events.length > 1 ? ' Vạch dọc: lúc thêm hoặc bớt khối lượng.' : ''}</div>`;
+  const svg = box.querySelector('svg'), tip = box.querySelector('.pfrtip'), cx = box.querySelector('.cx'), cp = box.querySelector('.cp');
+  const hide = () => { tip.hidden = true; cx.setAttribute('visibility', 'hidden'); cp.setAttribute('visibility', 'hidden'); };
+  const move = e => {
+    const r = svg.getBoundingClientRect(), t = a.t + ((e.clientX - r.left) * W / r.width - L) / (W - L - R) * span;
+    const p = P.reduce((m, q) => Math.abs(q.t - t) < Math.abs(m.t - t) ? q : m, a), X = x(p.t);
+    cx.setAttribute('x1', X); cx.setAttribute('x2', X); cp.setAttribute('cx', X); cp.setAttribute('cy', y(p.s));
+    [cx, cp].forEach(o => o.setAttribute('visibility', 'visible'));
+    tip.innerHTML = `${when(p.t)}<br>Rủi ro <b>${p.s}</b>${p === a ? '' : ` (${f(p.s - a.s)} so với lúc vào)`}<br>Giá <b>${pfPx(p.p)}</b>${p.est ? ' · ước tính' : ''}`;
+    tip.hidden = false;
+    const px = X * r.width / W, w = tip.offsetWidth;
+    tip.style.left = Math.max(0, px + 12 + w > r.width ? px - w - 12 : px + 12) + 'px';
+  };
+  svg.addEventListener('pointermove', move); svg.addEventListener('pointerdown', move); svg.addEventListener('pointerleave', hide);
+}
+window.addEventListener('resize', () => { if (pfRk && pfRk.hist) pfRiskChart(); });
+function pfRiskRender(ev) {
+  const c = ev.ccy, m = ev.margin, px = v => v == null ? '—' : pfPx(v), pct = v => v == null ? '—' : v.toFixed(2) + '%';
+  const ICON = {ok: '✅', warn: '⚠️', bad: '❌'};
+  pfEl('pfr-ts').textContent = 'lúc ' + new Date(ev.ts).toLocaleTimeString('vi-VN', {hour12: false, timeZone: VN_TZ});
+  const main = ev.checks.filter(x => x.status === 'bad').slice(0, 3).map(x => x.label.charAt(0).toLowerCase() + x.label.slice(1));
+  const stopD = ev.stop ? (ev.stop / ev.price - 1) * 100 : null;
+  pfEl('pfr-top').innerHTML = `
+    <div class="rhead">
+      ${ev.score == null ? '' : `<div class="ring ${ev.level_class}" style="--p:${ev.score}"><b>${ev.score}</b><span>/100</span></div>`}
+      <div style="flex:1;min-width:220px">
+        <div class="rlvl ${ev.level_class || ''}">${ev.liquidated ? 'Đã chạm vùng thanh lý' : ev.score == null ? 'Không chấm điểm' : 'Rủi ro ' + pfEsc(ev.level.toLowerCase())}</div>
+        <div class="rsub">Vào <b class="mono">${px(ev.entry)}</b> → hiện tại <b class="mono">${px(ev.price)}</b> ${pfEsc(ev.unit)}${ev.market && !ev.price_live ? ' (thị trường nghỉ)' : ''} · hoà vốn sau phí <b class="mono">${px(ev.breakeven)}</b></div>
+        <div class="rsub">${ev.score == null ? 'Tài sản tự nhập không có dữ liệu thị trường, chỉ xét tỷ trọng, cắt lỗ và thang giá.'
+          : `Thị trường ${ev.market_score}${ev.n_bad ? ` + ${ev.n_bad} vi phạm × 8` : ''}${ev.n_warn ? ` + ${ev.n_warn} chú ý × 3` : ''}${ev.lev_add ? ` + đòn bẩy ${ev.lev_add}` : ''}${main.length ? ` · nổi bật: ${main.map(pfEsc).join(', ')}` : ''}`}</div>
+      </div>
+    </div>
+    <div class="mstats">
+      <div><div class="k">Lãi / lỗ hiện tại</div><div class="v ${pfCls(ev.pnl)}">${pfMoney(ev.pnl, c, true)} <small>${pfPct(ev.pnl_pct)}</small></div></div>
+      <div><div class="k">${ev.stop ? 'Còn có thể mất tới cắt lỗ' : 'Còn có thể mất'}</div><div class="v${ev.risk_money ? ' dn' : ''}">${ev.risk_money == null ? (ev.stop ? 'đã qua cắt lỗ' : 'chưa giới hạn') : pfMoney(ev.risk_money, c)} <small>${ev.risk_pct == null ? '' : pct(ev.risk_pct) + ' NAV'}</small></div></div>
+      <div><div class="k">${m || ev.mode === 'fut' ? 'Quy mô danh nghĩa' : 'Giá trị vị thế'}</div><div class="v">${pfMoney(ev.exposure, c)} <small>${ev.exposure_pct == null ? '' : ev.exposure_pct.toFixed(1) + '% NAV'}</small></div></div>
+      ${m ? `<div><div class="k">Giá thanh lý ước tính</div><div class="v dn">${px(m.force)} <small>${m.force_dist > 0 ? 'cách ' + m.force_dist.toFixed(1) + '%' : 'đã qua'}</small></div></div>`
+          : `<div><div class="k">Cắt lỗ cách giá</div><div class="v">${stopD == null ? '—' : pfPct(stopD)}</div></div>`}
+    </div>`;
+  pfEl('pfr-form').hidden = false;
+  const chips = (l, id, arr) => arr.length ? `<div class="faint" style="margin-top:4px">${l}</div><div class="chipsel">${arr.map(x => `<button type="button" onclick="pfRiskUse('${id}', ${x.value})">${pfEsc(x.label)} <b class="mono">${px(x.value)}</b></button>`).join('')}</div>` : '';
+  pfEl('pfr-refs').innerHTML = chips('Mức cắt lỗ tham chiếu theo giá hiện tại', 'pfr-stop', ev.refs.stops) + chips('Mức chốt lời tham chiếu', 'pfr-target', ev.refs.targets);
+  const rows = ev.ladder.map(r => `<tr class="${r.k}"><td>${pfEsc(r.label)}</td><td>${px(r.price)}</td><td class="opt">${r.k === 'now' ? '' : pfPct(r.move_pct)}</td>
+      <td class="${pfCls(r.delta)}">${r.k === 'now' ? '—' : pfMoney(r.delta, c, true)}</td><td class="${pfCls(r.pnl)}">${r.k === 'be' ? pfMoney(0, c) : pfMoney(r.pnl, c, true)}</td><td class="opt ${pfCls(r.nav_pct)}">${r.k === 'now' ? '—' : pfPct(r.nav_pct)}</td></tr>`).join('');
+  const fx = ev.factors.map(x => `<div class="frow ${x.kind === 'na' ? 'na' : ''}"><span class="fn">${pfEsc(x.name)}</span><span class="fb"><i class="k-${x.kind}" style="width:${x.score}%"></i></span>
+      <span class="fs k-${x.kind}">${x.kind === 'na' ? '—' : x.score}</span><span class="fd">${pfEsc(x.detail)}</span></div>`).join('');
+  const news = ev.news.map(n => `<a href="${esc(n.link)}" target="_blank" rel="noopener">${n.direction === 'Tích cực' ? '🟢' : n.direction === 'Tiêu cực' ? '🔴' : '⚪'} ${esc(n.title)} <span class="faint">· ${esc(n.source)}</span></a>`).join('');
+  const evs = ev.events.map(e => `<div>${e.imp === 3 ? '🔴' : '🟠'} <span class="mono">${new Date(e.dt).toLocaleString('vi-VN', {timeZone: VN_TZ, weekday: 'short', hour: '2-digit', minute: '2-digit'})}</span> ${esc(e.country)} · ${esc(e.title)}</div>`).join('');
+  pfEl('pfr-body').innerHTML = `
+    <div class="rsec"><div class="ct sm">Kiểm tra vị thế</div>${ev.checks.map(x => `<div class="chk"><span class="ic">${ICON[x.status]}</span><span><b>${pfEsc(x.label)}</b> — ${pfEsc(x.detail)}</span></div>`).join('')}</div>
+    ${m && m.lev_now ? `<div class="pfrst">Đòn bẩy lúc mở <b>${m.lev0.toFixed(1)}x</b>, hiện tại <b>${m.lev_now.toFixed(1)}x</b> trên ký quỹ còn lại · ${pfEsc(m.rate_desc)}${m.cost_day != null ? ` ≈ ${pfMoney(Math.abs(m.cost_day), c)}/ngày (chưa tính vào lãi / lỗ)` : ''}</div>` : ''}
+    ${rows ? `<div class="rsec"><div class="ct sm">Nếu giá đi tới…</div>
+      <table class="pfrtb"><thead><tr><th>Mốc</th><th>Giá</th><th class="opt">Biến động</th><th>So với bây giờ</th><th>Lãi / lỗ sau phí</th><th class="opt">% NAV</th></tr></thead><tbody>${rows}</tbody></table>
+      ${ev.market ? `<div class="faint" style="margin-top:6px">ATR: mức dao động trung bình mỗi ngày, hiện ≈ ${px(ev.atr)} (${pct(ev.atr_pct)})</div>` : ''}</div>` : ''}
+    ${fx ? `<div class="rsec"><div class="ct sm">Thị trường đối với vị thế này (0 = thuận lợi · 100 = bất lợi)</div>${fx}</div>` : ''}
+    ${news ? `<div class="rsec"><div class="ct sm">Tin liên quan</div><div class="rlist">${news}</div></div>` : ''}
+    ${evs ? `<div class="rsec"><div class="ct sm">Sự kiện 48 giờ tới</div><div class="rlist">${evs}</div></div>` : ''}
+    <div class="faint" style="margin-top:14px">${pfEsc(ev.disclaimer)}</div>`;
 }
 // ---- Đóng lệnh ----
 let pfCl = null, pfClSeq = 0, pfClTimer = null, pfClBack = null;   // {fid, hk, all} hoặc {fid, hks}
@@ -3684,10 +4054,10 @@ async function pfCloseGo() {
   pfEl('pfHoldNote').innerHTML = `<span class="${pfCls(r.pnl)}">Đã đóng ${many ? r.n + ' vị thế' : pfEsc(r.symbol)}: ${pfMoney(r.pnl, c, true)}</span>`;
 }
 document.addEventListener('keydown', e => {
-  const m = pfEl('pfCloseModal'); if (m.hidden) return;
-  if (e.key === 'Escape') pfCloseHide();
+  const m = ['pfCloseModal', 'pfRiskModal'].map(pfEl).find(x => !x.hidden); if (!m) return;
+  if (e.key === 'Escape') { pfCloseHide(); pfRiskHide(); return; }
   if (e.key === 'Tab') {   // giữ tiêu điểm trong hộp thoại
-    const els = [...m.querySelectorAll('button, input')].filter(x => !x.disabled && x.offsetParent), i = els.indexOf(document.activeElement);
+    const els = [...m.querySelectorAll('button, input, a[href]')].filter(x => !x.disabled && x.offsetParent), i = els.indexOf(document.activeElement);
     if (e.shiftKey ? i <= 0 : i === els.length - 1) { e.preventDefault(); els[e.shiftKey ? els.length - 1 : 0].focus(); }
   }
 });

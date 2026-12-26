@@ -20,7 +20,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional, Tuple
 
-from . import live, risk, storage
+from . import live, position_risk, risk, storage
 
 VN_TZ = timezone(timedelta(hours=7))
 TX_TYPES = {
@@ -141,6 +141,8 @@ def save_fund(data: dict, fid: Optional[int] = None) -> dict:
 def delete_fund(fid: int) -> dict:
     storage.db_exec("DELETE FROM pf_tx WHERE fund_id=?", (fid,))
     storage.db_exec("DELETE FROM pf_nav WHERE fund_id=?", (fid,))
+    storage.db_exec("DELETE FROM pf_levels WHERE fund_id=?", (fid,))
+    storage.db_exec("DELETE FROM pf_risk WHERE fund_id=?", (fid,))
     storage.db_exec("DELETE FROM pf_funds WHERE id=?", (fid,))
     return {"ok": True}
 
@@ -333,6 +335,8 @@ def _value(f: dict, st: dict, q: dict, manual: Dict[str, float]) -> dict:
                      "mode": h["mode"], "mode_vi": mode_label({**h, "lev": round(h["notional"] / h["margin"], 1)
                                                               if fut and h["margin"] > 0 else None}),
                      "side": h["side"] if fut else None, "notional": notional if fut else None,
+                     "entry": h["pxq"] / h["qty"] or avg_basis / h["qty"] / h["mult"] / fx,
+                     "entry_notional": h["notional"] if fut else None,
                      "margin": h["margin"] if fut else None, "liq": fut and value <= 0,
                      "avg": avg_basis / h["qty"] / h["mult"] / fx, "price": price, "chg": chg, "src": src,
                      "value": value, "cost": h["cost"], "pnl": value - h["cost"],
@@ -392,7 +396,76 @@ def state(fid: int, q: Optional[dict] = None) -> Optional[dict]:
     if not f:
         return None
     q = q if q is not None else live.quotes()
-    return {"fund": f, **_value(f, _replay(transactions(fid)), q, manual_prices())}
+    s = {"fund": f, **_value(f, _replay(transactions(fid)), q, manual_prices())}
+    lv = position_levels(fid)
+    for r in s["holdings"]:
+        r["stop"], r["target"] = lv.get(r["hk"], (None, None))
+    return s
+
+
+# ---------------------------------------------------------------------------
+# Rủi ro vị thế đang mở
+# ---------------------------------------------------------------------------
+def position_levels(fid: int) -> Dict[str, tuple]:
+    return {r["hk"]: (r["stop"], r["target"])
+            for r in storage.db_query("SELECT hk, stop, target FROM pf_levels WHERE fund_id=?", (fid,))}
+
+
+def _prune_levels(fid: int, st: dict) -> None:
+    """Vị thế đã đóng hết: bỏ cắt lỗ / chốt lời và diễn biến rủi ro cũ để lần mở sau không dùng nhầm."""
+    for r in storage.db_query("SELECT hk FROM pf_levels WHERE fund_id=? UNION SELECT hk FROM pf_risk WHERE fund_id=?",
+                              (fid, fid)):
+        if st["hold"].get(r["hk"], {}).get("qty", 0.0) <= 1e-12:
+            for table in ("pf_levels", "pf_risk"):
+                storage.db_exec(f"DELETE FROM {table} WHERE fund_id=? AND hk=?", (fid, r["hk"]))
+
+
+def risk_params(s: dict, r: dict, q: dict) -> dict:
+    """Đầu vào của position_risk.assess cho vị thế r trong trạng thái quỹ s."""
+    fut = r["mode"] == "fut"
+    return {"key": r["key"], "symbol": r["symbol"], "name": r["name"], "cls": r["cls"], "unit": r["unit"],
+            "side": -1 if r["side"] == "short" else 1, "qty": r["qty"], "entry": r["entry"], "price": r["price"],
+            "stop": r["stop"], "target": r["target"], "fut": fut,
+            "lev": max(1.0, r["entry_notional"] / r["margin"]) if fut and r["margin"] > 0 else 1.0,
+            "unit_money": (r["notional"] if fut else r["value"]) / r["qty"] / r["price"],
+            "value": r["value"], "cost": r["cost"], "nav": s["nav"], "fx_vnd": _fx(s["fund"]["ccy"], "VND", q),
+            "fee_pct": _fee_rate(r["cls"], r["mode"], "sell")}
+
+
+def position_eval(fid: int, data: dict) -> dict:
+    """Đánh giá rủi ro vị thế đang mở theo giá hiện tại.
+
+    data: hk; stop / target (có trong data thì dùng giá trị đó để thử, không có thì lấy mức đã lưu; trống = bỏ);
+    save = lưu cắt lỗ / chốt lời để theo dõi (chỉ ghi trong FinWatch, không đặt lệnh trên sàn).
+    """
+    ctx = risk.context()
+    q, s = ctx["q"], state(fid, ctx["q"])
+    if not s:
+        return {"ok": False, "error": "Không tìm thấy quỹ."}
+    r = next((h for h in s["holdings"] if h["hk"] == str(data.get("hk") or "")), None)
+    if not r:
+        return {"ok": False, "error": "Vị thế này không còn mở."}
+    if not r["price"]:
+        return {"ok": False, "error": "Chưa có giá hiện tại của tài sản này."}
+    side = -1 if r["side"] == "short" else 1
+    lv = {}
+    for k, name in (("stop", "Cắt lỗ"), ("target", "Chốt lời")):
+        lv[k] = _num(data.get(k)) if k in data else r[k]
+        if (k in data and data[k] not in (None, "") and lv[k] is None) or (lv[k] is not None and
+                                                                          not (0 < lv[k] < math.inf)):
+            return {"ok": False, "error": f"{name} phải là số lớn hơn 0."}
+    if data.get("save"):
+        px = f"giá hiện tại {position_risk._px(r['price'], 2 if r['price'] >= 10 else 4)}"
+        if lv["stop"] and side * (r["price"] - lv["stop"]) <= 0:
+            return {"ok": False, "error": f"Cắt lỗ phải {'thấp' if side > 0 else 'cao'} hơn {px}."}
+        if lv["target"] and side * (lv["target"] - r["price"]) <= 0:
+            return {"ok": False, "error": f"Chốt lời phải {'cao' if side > 0 else 'thấp'} hơn {px}."}
+        storage.db_exec("INSERT INTO pf_levels (fund_id, hk, stop, target, updated_at) VALUES (?,?,?,?,?) "
+                        "ON CONFLICT(fund_id, hk) DO UPDATE SET stop=excluded.stop, target=excluded.target, "
+                        "updated_at=excluded.updated_at", (fid, r["hk"], lv["stop"], lv["target"], _now()))
+    ev = position_risk.assess({**risk_params(s, r, q), **lv}, ctx)
+    return {**ev, "hk": r["hk"], "ccy": s["fund"]["ccy"], "mode": r["mode"], "mode_vi": r["mode_vi"], "since": r["since"],
+            "price_src": r["src"], "saved": bool(data.get("save"))}
 
 
 # ---------------------------------------------------------------------------
@@ -568,6 +641,7 @@ def add_tx(fid: int, data: dict, pos_meta: Optional[dict] = None) -> dict:
                           tuple(row[c] for c in cols))
     if row["key"] and row["key"].startswith("X:") and row["price"]:
         set_price(row["symbol"], row["price"])   # giá tự nhập mới nhất của tài sản ngoài danh sách
+    _prune_levels(fid, after)
     snapshot_nav(fid)
     return {"ok": True, "id": tid, **info}
 
@@ -578,6 +652,7 @@ def delete_tx(tid: int) -> dict:
         return {"ok": False, "error": "Không tìm thấy giao dịch."}
     storage.db_exec("DELETE FROM pf_tx WHERE id=?", (tid,))
     st = _replay(transactions(rows[0]["fund_id"]))
+    _prune_levels(rows[0]["fund_id"], st)
     bad = [h["symbol"] for h in st["hold"].values() if h["qty"] < -1e-9]
     snapshot_nav(rows[0]["fund_id"])
     if bad:  # xoá lệnh mua làm lệnh bán phía sau vượt số đang có — vẫn xoá nhưng báo để sửa

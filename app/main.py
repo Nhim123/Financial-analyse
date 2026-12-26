@@ -8,12 +8,12 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 
 from apscheduler.schedulers.background import BackgroundScheduler
-from fastapi import FastAPI
+from fastapi import Body, FastAPI
 from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from fastapi.templating import Jinja2Templates
 from starlette.requests import Request
 
-from . import (fedwatch, homepage, live, marketdata, news_service, notifier, recap, risk, storage, telegram_bot,
+from . import (fedwatch, homepage, live, marketdata, news_service, notifier, recap, risk, risk_history, storage, telegram_bot,
                margin_rates, portfolio, trades, us_market, vn_history, week_ahead)
 from .config import (COLLECT_INTERVAL_SECONDS, LIVE_INTERVAL_SECONDS, MARKET_INTERVAL_SECONDS,
                      NEWS_SOURCES, SOURCES, TELEGRAM_BATCH_MINUTES, TELEGRAM_DIGEST_HOURS, TELEGRAM_ENABLED,
@@ -61,6 +61,9 @@ async def lifespan(app: FastAPI):
     # Danh mục: lưu NAV mỗi 30 phút (ghi đè trong ngày -> mỗi ngày giữ giá trị cuối cùng).
     scheduler.add_job(portfolio.snapshot_nav, "interval", minutes=30, id="portfolio_nav", max_instances=1,
                       coalesce=True, next_run_time=datetime.now(timezone.utc) + timedelta(minutes=2))
+    # Danh mục: ghi điểm rủi ro của vị thế đang mở mỗi 10 phút (biểu đồ diễn biến rủi ro).
+    scheduler.add_job(risk_history.record, "interval", minutes=10, id="portfolio_risk", max_instances=1,
+                      coalesce=True, next_run_time=datetime.now(timezone.utc) + timedelta(seconds=90))
     # Lịch tuần tới (sự kiện quốc tế từ tin tức): sau khi đã có lịch & tin, rồi mỗi 6 giờ.
     scheduler.add_job(week_ahead.refresh, "interval", hours=6, id="week_ahead", max_instances=1, coalesce=True,
                       next_run_time=datetime.now(timezone.utc) + timedelta(minutes=3))
@@ -322,6 +325,21 @@ async def portfolio_tx_add(fid: int, request: Request):
 async def portfolio_close(fid: int, request: Request):
     data = await _body(request)
     return portfolio.close_many(fid, data) if data.get("hks") else portfolio.close_position(fid, data)
+
+
+@app.post("/portfolio/funds/{fid}/risk")
+def portfolio_position_risk(fid: int, data: dict = Body(default={})):
+    """Rủi ro hiện tại của một vị thế đang mở; save = lưu cắt lỗ / chốt lời theo dõi."""
+    ev = portfolio.position_eval(fid, data)
+    if ev.get("saved"):   # đổi cắt lỗ / chốt lời: ghi ngay một điểm để biểu đồ thấy thay đổi
+        risk_history.record(fid, ev["hk"])
+    return ev
+
+
+@app.get("/portfolio/funds/{fid}/risk-history")
+def portfolio_risk_history(fid: int, hk: str):
+    """Diễn biến điểm rủi ro của vị thế từ lúc vào lệnh."""
+    return risk_history.series(fid, hk)
 
 
 @app.post("/portfolio/tx/{tid}/delete")

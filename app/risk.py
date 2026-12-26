@@ -93,8 +93,10 @@ def _f(x) -> Optional[float]:
     rỗng -> None."""
     if x is None or (isinstance(x, str) and not x.strip()):
         return None
+    if isinstance(x, (int, float)):   # đã là số: 81.123 không phải "81 nghìn 123"
+        return float(x) if math.isfinite(x) else None
     s = str(x).replace(" ", "")
-    if re.fullmatch(r"\d{1,3}([.,]\d{3})+", s):
+    if re.fullmatch(r"[1-9]\d{0,2}([.,]\d{3})+", s):
         s = re.sub(r"[.,]", "", s)
     try:
         v = float(s.replace(",", "."))

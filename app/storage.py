@@ -76,6 +76,16 @@ def _init(conn: sqlite3.Connection) -> None:
         CREATE TABLE IF NOT EXISTS pf_prices (
             symbol TEXT PRIMARY KEY, price REAL, updated_at TEXT
         );
+        -- Cắt lỗ / chốt lời theo dõi của vị thế đang mở (hk = khoá vị thế).
+        CREATE TABLE IF NOT EXISTS pf_levels (
+            fund_id INTEGER, hk TEXT, stop REAL, target REAL, updated_at TEXT,
+            PRIMARY KEY (fund_id, hk)
+        );
+        -- Điểm rủi ro đã ghi của vị thế đang mở; mkt_sum / mkt_w: yếu tố thị trường ngoài nhịp giá.
+        CREATE TABLE IF NOT EXISTS pf_risk (
+            fund_id INTEGER, hk TEXT, ts INTEGER, score INTEGER, price REAL, mkt_sum REAL, mkt_w REAL,
+            stop REAL, target REAL, PRIMARY KEY (fund_id, hk, ts)
+        );
         CREATE TABLE IF NOT EXISTS pf_nav (
             fund_id INTEGER, day TEXT, nav REAL, cash REAL, invested REAL, units REAL, bench REAL,
             PRIMARY KEY (fund_id, day)

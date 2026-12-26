@@ -118,11 +118,20 @@ Sau khi chạy (cách nào cũng được), mở trình duyệt: **http://localh
     trước phí, ký quỹ, giá thanh lý, tiền còn lại. **Đóng lệnh** ngay ở bảng vị thế: 25/50/75/100 %, giá thị
     trường hoặc tự nhập; màn đóng chỉ liệt kê vị thế đang mở, chọn một, nhiều hoặc tất cả; tab Lệnh đã đóng có giá vào, giá đóng, lãi/lỗ từng lệnh và tỷ lệ
     lãi. Phí trống thì tự tính theo Cài đặt. Chỉ ghi sổ, không gửi lệnh lên sàn.
+    **Rủi ro vị thế đang mở**: nút mắt ở mỗi vị thế (và lệnh mua/mở còn hiệu lực trong lịch sử) mở đánh giá rủi ro
+    theo giá hiện tại, tự cập nhật mỗi 30 giây. Biểu đồ điểm rủi ro từ lúc vào lệnh tới nay: nét liền là điểm đã ghi
+    (mỗi 10 phút), nét đứt là ước tính từ giá quá khứ. Điểm 0–100 = thị trường theo chiều vị thế + 8 điểm mỗi vi phạm + 3 điểm
+    mỗi chú ý + đòn bẩy thực tế; kèm số tiền còn có thể mất so với NAV quỹ, khoảng cách tới giá thanh lý, thang giá
+    lãi/lỗ (cắt lỗ, chốt lời, hoà vốn, ±1/±2 ATR). Đặt cắt lỗ / chốt lời ngay tại đó để theo dõi (không gửi lên sàn,
+    không tự đóng vị thế). Tài sản tự nhập không có dữ liệu thị trường nên không chấm điểm.
     **Loại giao dịch** theo nhóm sản phẩm: crypto = Spot / HĐTL, hàng hoá = HĐTL / Mua luôn (vàng SJC chỉ
     Mua luôn), cổ phiếu VN & tài sản khác = Mua luôn. HĐTL ghi chiều Long / Short và đòn bẩy: mở vị thế chỉ
     trừ ký quỹ (danh nghĩa / đòn bẩy) + phí, giá trị vị thế = ký quỹ ± lãi/lỗ theo chiều, đóng vị thế trả lại
     ký quỹ ± lãi/lỗ; form hiện giá trị danh nghĩa, ký quỹ và giá thanh lý ước tính. Lệnh có đòn bẩy từ
     Đánh giá lệnh được điền sẵn thành HĐTL.
+    **Biểu đồ chỉ số của quỹ**: NAV so với vốn ròng hoặc hiệu suất % so với chỉ số tham chiếu (chọn khoảng thời gian),
+    lãi/lỗ từng ngày đã loại tiền nạp/rút, lãi/lỗ đến từ đâu, quỹ so với chỉ số (lợi nhuận, sụt giảm, biến động)
+    và tỷ trọng theo mã.
     **Đánh giá danh mục**: biểu đồ radar so sánh các quỹ theo 6 tiêu chí (hiệu suất, vượt chỉ số, ổn định,
     chống sụt giảm, đa dạng hoá, chọn mã · điểm 0–100), bảng chỉ số (biến động năm hoá, sụt giảm tối đa,
     lợi nhuận / biến động, beta, số mã hiệu dụng, tỷ trọng mã lớn nhất…), nhận xét mô tả, biểu đồ đóng góp
@@ -207,11 +216,11 @@ Sau khi chạy (cách nào cũng được), mở trình duyệt: **http://localh
   dạng `192.168.x.x`); IP có thể đổi khi router khởi động lại.
 - **Ở bất cứ đâu (4G) qua Tailscale** — riêng tư, chỉ thiết bị đăng nhập tài khoản Tailscale của
   chủ máy mới vào được: bật app Tailscale trên điện thoại rồi mở
-  **`http://<tên-máy>.<tailnet>.ts.net:8080`** (xem đúng địa chỉ bằng `tailscale serve status`).
-  Cài đặt: `tailscale serve --bg --http=8080 http://127.0.0.1:8000`.
-  - Cơ chế: *Tailscale Serve* chuyển cổng 8080 trong mạng Tailscale vào `127.0.0.1:8000`, nên không
-    cần mở thêm cổng tường lửa Windows. (Không dùng cổng 80 vì Windows/HTTP.sys đã chiếm sẵn.)
-  - Xem cấu hình: `tailscale serve status` · Tắt: `tailscale serve --http=8080 off`.
+  **`https://<tên-máy>.<tailnet>.ts.net`** (xem đúng địa chỉ bằng `tailscale serve status`).
+  Cài đặt: `tailscale serve --bg --https=443 http://127.0.0.1:8000`.
+  - Cơ chế: *Tailscale Serve* chuyển cổng HTTPS 443 trong mạng Tailscale vào `127.0.0.1:8000`, nên không
+    cần mở thêm cổng tường lửa Windows. Địa chỉ không cần ghi số cổng.
+  - Xem cấu hình: `tailscale serve status` · Tắt: `tailscale serve --https=443 off`.
   - Tailscale tự chạy cùng Windows; cấu hình Serve được giữ lại sau khi khởi động lại máy.
   - `DASHBOARD_URL` trong `.env` đã trỏ tới địa chỉ này để link trong tin Telegram mở được từ điện thoại.
 
@@ -316,6 +325,8 @@ app/
   telegram_bot.py    # nhận lệnh /danhgia, /vaolenh, /lenhmo, /dong qua Telegram
   recap.py           # tóm tắt tin ngày hôm qua, gửi Telegram 7:00 mỗi sáng
   fedwatch.py        # kỳ vọng lãi suất Fed theo phương pháp CME FedWatch (ZQ futures, EFFR, lịch FOMC)
+  position_risk.py   # rủi ro vị thế đang mở theo giá hiện tại: điểm, kiểm tra, thang giá
+  risk_history.py    # ghi và dựng lại diễn biến điểm rủi ro của vị thế từ lúc vào lệnh
   portfolio.py       # quản lý quỹ / danh mục nhập tay: giao dịch, giá vốn, NAV/ccq, lịch sử NAV
   week_ahead.py      # lịch tuần tới + diễn biến quốc tế, gửi Telegram tối Chủ nhật, lệnh /lichtuan
   margin_rates.py    # funding Binance Futures + lãi vay Binance Margin trực tiếp (Cài đặt → Quản lý vốn & margin)
